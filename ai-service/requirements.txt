@@ -1,0 +1,26 @@
+# Core ML & Hugging Face Transformers v5 (PyTorch only)
+torch>=2.5.0
+transformers>=5.0.0
+peft>=0.14.0
+accelerate>=1.2.0
+safetensors>=0.4.5
+sentencepiece>=0.2.0
+
+# Corpus Preprocessing, Tokenization & Visualization (Evidencias del Curso)
+nltk>=3.9.1
+matplotlib>=3.9.0
+
+# RAG: Dense Embeddings & Vector Search
+sentence-transformers>=3.3.0
+faiss-cpu>=1.9.0
+
+# Multimodal (KevImage) & Evaluation
+Pillow>=10.4.0
+scikit-learn>=1.5.0
+numpy>=1.26.0
+scipy>=1.14.0
+
+# Graph Monitoring (Neo4j + Local Fallback) & Automated Testing
+neo4j>=5.25.0
+networkx>=3.4
+pytest>=8.3.0

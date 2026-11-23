@@ -1,0 +1,36 @@
+{
+  "total_examples": 1000,
+  "input_dim": 12,
+  "feature_names": [
+    "credit_score_norm",
+    "monthly_income_norm",
+    "monthly_debt_norm",
+    "dti_ratio_norm",
+    "loan_amount_norm",
+    "loan_term_norm",
+    "monthly_payment_norm",
+    "affordability_ratio_norm",
+    "credit_utilization",
+    "on_time_payment_ratio",
+    "history_length_norm",
+    "kyc_verified"
+  ],
+  "seed": 42,
+  "splits": {
+    "train": 800,
+    "val": 100,
+    "test": 100
+  },
+  "label_distribution": {
+    "approved_1": 500,
+    "rejected_0": 500
+  },
+  "sanity_averages": {
+    "avg_credit_score_approved": 768.1,
+    "avg_credit_score_rejected": 633.9,
+    "avg_dti_approved": 0.223,
+    "avg_dti_rejected": 0.732,
+    "avg_affordability_approved": 0.101,
+    "avg_affordability_rejected": 0.432
+  }
+}

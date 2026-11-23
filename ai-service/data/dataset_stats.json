@@ -1,0 +1,86 @@
+{
+  "total_examples": 1020,
+  "unique_states": 1020,
+  "seed": 42,
+  "splits": {
+    "train": 816,
+    "val": 102,
+    "test": 102
+  },
+  "risk_level_distribution": {
+    "0_ninguno": 170,
+    "1_bajo": 170,
+    "2_medio": 170,
+    "3_alto": 170,
+    "4_critico": 170,
+    "prohibido": 170
+  },
+  "approval_role_distribution": {
+    "automatico": 170,
+    "operador_n1": 170,
+    "bloqueo": 170,
+    "admin_n3_confirm": 170,
+    "supervisor_n2": 170,
+    "admin_n3": 170
+  },
+  "reversible_distribution": {
+    "si": 561,
+    "no": 459
+  },
+  "alert_security_distribution": {
+    "no": 788,
+    "si": 232
+  },
+  "reversible_by_risk": {
+    "0_ninguno": {
+      "si": 154,
+      "no": 16
+    },
+    "1_bajo": {
+      "si": 148,
+      "no": 22
+    },
+    "2_medio": {
+      "si": 112,
+      "no": 58
+    },
+    "3_alto": {
+      "si": 131,
+      "no": 39
+    },
+    "4_critico": {
+      "si": 16,
+      "no": 154
+    },
+    "prohibido": {
+      "si": 0,
+      "no": 170
+    }
+  },
+  "alert_security_by_risk": {
+    "0_ninguno": {
+      "si": 0,
+      "no": 170
+    },
+    "1_bajo": {
+      "si": 0,
+      "no": 170
+    },
+    "2_medio": {
+      "si": 0,
+      "no": 170
+    },
+    "3_alto": {
+      "si": 18,
+      "no": 152
+    },
+    "4_critico": {
+      "si": 44,
+      "no": 126
+    },
+    "prohibido": {
+      "si": 170,
+      "no": 0
+    }
+  }
+}

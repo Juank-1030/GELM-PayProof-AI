@@ -179,12 +179,18 @@ class KevGovernanceClassifier:
         temperature_t: float = 1.0,
         max_length: int = 256,
         device: str | None = None,
+        shared_causal_lm: Any = None,
+        peft_backbone: Any = None,
+        base_model_name: str | None = None,
     ) -> None:
         self.model = model
         self.tokenizer = tokenizer
         self.temperature_t = float(temperature_t)
         self.max_length = max_length
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
+        self.shared_causal_lm = shared_causal_lm
+        self.peft_backbone = peft_backbone
+        self.base_model_name = base_model_name
         if self.model is not None:
             self.model.to(self.device)
             self.model.eval()
@@ -295,3 +301,77 @@ def save_governance_artifact(
     }
     (out / "governance_meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
     return out
+
+
+def load_governance_artifact(
+    artifact_dir: str | Path,
+    device: str | None = None,
+    share_causal_lm: bool = False,
+) -> KevGovernanceClassifier:
+    """
+    Recarga el modelo Transformer + adaptador LoRA + cabezales entrenados en Colab
+    desde `artifacts/kev_lora_securedb/`.
+    Si `share_causal_lm=True`, carga `AutoModelForCausalLM` una sola vez e inyecta el
+    adaptador LoRA sobre su `Qwen2Model` interno para compartir los mismos pesos en RAM
+    con `BankingLLMExplainer` (usando `disable_adapter()` al generar texto), eliminando
+    por completo las recargas de disco entre modelos.
+    """
+    import json
+    from peft import PeftModel
+    from transformers import AutoModel, AutoModelForCausalLM, AutoTokenizer
+
+    src = Path(artifact_dir)
+    meta_path = src / "governance_meta.json"
+    heads_path = src / "decision_heads.pt"
+    lora_dir = src / "lora_adapter"
+
+    if not (meta_path.exists() and heads_path.exists() and lora_dir.exists()):
+        raise FileNotFoundError(
+            f"Artefacto LoRA incompleto en {src}. Se requieren governance_meta.json, decision_heads.pt y lora_adapter/."
+        )
+
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    base_model_name = meta["base_model_name"]
+    temperature_t = float(meta.get("temperature_t", 1.0))
+    dev = device or ("cuda" if torch.cuda.is_available() else "cpu")
+    dtype = torch.float16 if dev == "cuda" else torch.bfloat16
+
+    tokenizer = AutoTokenizer.from_pretrained(base_model_name)
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+
+    shared_causal_lm = None
+    if share_causal_lm:
+        shared_causal_lm = AutoModelForCausalLM.from_pretrained(
+            base_model_name,
+            dtype=dtype,
+            low_cpu_mem_usage=True,
+        ).to(dev)
+        shared_causal_lm.eval()
+        base_backbone = shared_causal_lm.model
+    else:
+        base_backbone = AutoModel.from_pretrained(
+            base_model_name,
+            dtype=dtype,
+            low_cpu_mem_usage=True,
+        )
+
+    peft_backbone = PeftModel.from_pretrained(base_backbone, lora_dir)
+    peft_backbone.eval()
+
+    heads_state = torch.load(heads_path, map_location=dev, weights_only=False)
+    model = SecureDBMultiHeadLoRA(peft_backbone, hidden_size=int(heads_state["hidden_size"]))
+    model.risk_head.load_state_dict(heads_state["risk_head"])
+    model.approval_head.load_state_dict(heads_state["approval_head"])
+    model.reversible_head.load_state_dict(heads_state["reversible_head"])
+    model.alert_head.load_state_dict(heads_state["alert_head"])
+
+    return KevGovernanceClassifier(
+        model=model,
+        tokenizer=tokenizer,
+        temperature_t=temperature_t,
+        device=dev,
+        shared_causal_lm=shared_causal_lm,
+        peft_backbone=peft_backbone,
+        base_model_name=base_model_name,
+    )

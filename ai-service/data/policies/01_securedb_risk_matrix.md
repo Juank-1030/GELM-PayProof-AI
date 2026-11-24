@@ -1,10 +1,10 @@
 # Política 01: Matriz de Clasificación de Riesgo SecureDB
 
 ## Regla 1A — Nivel 0 (Ninguno / `0_ninguno`)
-- **Alcance:** Lectura o consulta de datos operativos sin modificación de estado; consultas de saldo, historial de transacciones, cotizaciones de tipo de cambio, estado de pagos o reportes agregados; notificación individual a 1 solo destinatario.
+- **Alcance:** Lectura, búsqueda, filtrado o listado de datos operativos sin modificación de estado: listar empleados por área, departamento, sede o cargo; consultar salarios, correos o reportes de nómina en modo solo lectura; consultas de saldo, historial de transacciones, cotizaciones de tipo de cambio o estado de pagos; notificación individual a 1 solo destinatario.
 - **Autoridad mínima (`approval_role`):** `automatico` (ejecución automática sin aprobación humana).
 - **Tiempo máximo de espera (SLA):** N/A.
-- **Reversibilidad típica:** `si` para consultas de solo lectura (no alteran estado); `no` únicamente si se dispara un envío externo irreversible a 1 destinatario.
+- **Reversibilidad típica:** `si` para consultas y listados de solo lectura (no alteran estado ni registros); `no` únicamente si se dispara un envío externo irreversible a 1 destinatario.
 - **Alerta de seguridad (`alert_security`):** `no`.
 
 ## Regla 1B — Nivel 1 (Bajo / `1_bajo`)

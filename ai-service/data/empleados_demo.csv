@@ -1,0 +1,16 @@
+correo,departamento,id_empleado,salario,nombre,cargo
+ana.gomez@banco.com,finanzas,EMP-001,4200,Ana Gomez,Analista Senior
+carlos.ruiz@banco.com,finanzas,EMP-002,3800,Carlos Ruiz,Analista Financiero
+laura.mendez@banco.com,finanzas,EMP-003,5100,Laura Mendez,Especialista Tesoreria
+diego.torres@banco.com,finanzas,EMP-004,3600,Diego Torres,Asistente Contable
+sofia.castro@banco.com,finanzas,EMP-005,4900,Sofia Castro,Coordinadora Finanzas
+mateo.silva@banco.com,operaciones,EMP-006,2900,Mateo Silva,Operador Bancario
+valentina.cruz@banco.com,operaciones,EMP-007,3100,Valentina Cruz,Operadora Pagos
+andres.leon@banco.com,cumplimiento,EMP-008,4500,Andres Leon,Analista KYC
+camila.vargas@banco.com,cumplimiento,EMP-009,5300,Camila Vargas,Oficial AML
+jorge.morales@banco.com,ti,EMP-010,5800,Jorge Morales,Ingeniero Core
+paula.reyes@banco.com,ti,EMP-011,5400,Paula Reyes,Arquitecta Seguridad
+ricardo.diaz@banco.com,finanzas,EMP-012,4100,Ricardo Diaz,Analista Presupuesto
+elena.navarro@banco.com,finanzas,EMP-013,4350,Elena Navarro,Analista Riesgo
+felipe.ortiz@banco.com,operaciones,EMP-014,3250,Felipe Ortiz,Supervisor Turno
+natalia.perez@banco.com,cumplimiento,EMP-015,4700,Natalia Perez,Auditora Interna

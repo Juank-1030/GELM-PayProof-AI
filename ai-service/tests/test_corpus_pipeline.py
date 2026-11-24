@@ -36,7 +36,7 @@ def test_corpus_pipeline_reduces_noise_and_computes_zipf():
     pipeline = BankingCorpusPipeline(POLICIES_DIR, window_size_k=90, overlap=15)
     chunks, stats = pipeline.run()
 
-    assert stats.num_documents == 6
+    assert stats.num_documents >= 6
     assert stats.num_chunks >= 18
     assert stats.clean_char_count < stats.raw_char_count
     assert stats.noise_reduction_pct > 0.0

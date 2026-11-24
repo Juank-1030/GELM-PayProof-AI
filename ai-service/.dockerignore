@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+notebooks/
+artifacts/
+Neo4j-*.txt
+.env
+.env.*
+!.env.example

@@ -94,14 +94,18 @@ class BankingLLMExplainer:
     """
     Generador de explicaciones normativas y resúmenes de aprobación (Sistema 2).
     Soporta:
-      - `backend="transformers"`: Decoder causal real en Transformers v5 (p.ej. Qwen2.5-1.5B-Instruct).
+      - `backend="transformers"`: Decoder causal real en Transformers v5 (p.ej. Qwen2.5-1.5B-Instruct / 0.5B).
+      - Uso de `shared_model` + `adapter_controller.disable_adapter()` para compartir en RAM
+        el mismo backbone con el clasificador LoRA sin recargas de disco.
+      - `generate_batch(...)` para generar múltiples respuestas (4A + 4B) en un único pase en lote.
       - `backend="mock"`: Modo determinista rápido para tests unitarios offline.
     """
 
     SYSTEM_PROMPT = (
         "Eres el asistente normativo oficial del Core Bancario GELM-PayProof-AI. "
-        "Responde en español de forma concisa, precisa y estrictamente sustentada en el "
-        "contexto RAG proporcionado y el dictamen de riesgo. No inventes reglas ni montos."
+        "Responde en español en un único párrafo ejecutivo claro y completo (3 a 4 oraciones, "
+        "máximo 110 palabras, cerrando siempre con punto final), estrictamente sustentado en "
+        "el contexto RAG y el dictamen de riesgo. No inventes reglas ni montos."
     )
 
     def __init__(
@@ -109,28 +113,46 @@ class BankingLLMExplainer:
         model_name: str = "Qwen/Qwen2.5-1.5B-Instruct",
         backend: Literal["transformers", "mock"] = "transformers",
         device: str | None = None,
+        shared_model: Any = None,
+        shared_tokenizer: Any = None,
+        adapter_controller: Any = None,
     ) -> None:
         self.model_name = model_name
         self.backend = backend
         self.device = device
-        self.tokenizer: Any = None
-        self.model: Any = None
+        self.tokenizer: Any = shared_tokenizer
+        self.model: Any = shared_model
+        self.adapter_controller: Any = adapter_controller
 
         if backend == "transformers":
-            self._load_model()
+            if self.model is None or self.tokenizer is None:
+                self._load_model()
+            else:
+                import os
+                import torch
+
+                if (self.device or "cpu") == "cpu":
+                    torch.set_num_threads(max(2, os.cpu_count() or 4))
+                self.device = self.device or str(next(self.model.parameters()).device)
         elif backend != "mock":
             raise ValueError(f"Backend no soportado: {backend}")
 
     def _load_model(self) -> None:
+        import os
         import torch
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
         self.device = self.device or ("cuda" if torch.cuda.is_available() else "cpu")
-        dtype = torch.float16 if self.device == "cuda" else torch.float32
+        if self.device == "cpu":
+            torch.set_num_threads(max(2, os.cpu_count() or 4))
+        dtype = torch.float16 if self.device == "cuda" else torch.bfloat16
         self.tokenizer = AutoTokenizer.from_pretrained(self.model_name)
+        if self.tokenizer.pad_token is None:
+            self.tokenizer.pad_token = self.tokenizer.eos_token
         self.model = AutoModelForCausalLM.from_pretrained(
             self.model_name,
             dtype=dtype,
+            low_cpu_mem_usage=True,
         ).to(self.device)
         self.model.eval()
 
@@ -139,9 +161,22 @@ class BankingLLMExplainer:
             f"Consulta / Operación bancaria:\n{query}\n\n"
             f"Dictamen del motor de riesgo:\n{decision_summary}\n\n"
             f"Fragmentos normativos recuperados (RAG):\n{rag_context}\n\n"
-            "Redacta una explicación breve (máximo 5 líneas) citando las reglas aplicables, "
-            "la autoridad mínima requerida y si existe alerta de seguridad."
+            "Redacta un dictamen ejecutivo completo en un solo párrafo conciso (3 a 4 oraciones, "
+            "cerrando con punto final sin cortar frases): menciona la regla aplicable, el nivel de riesgo, "
+            "la autoridad mínima requerida, los registros reales afectados y si hay alerta de seguridad."
         )
+
+    def _decode_with_optional_adapter_disabled(self, generate_kwargs: dict[str, Any]) -> Any:
+        import contextlib
+        import torch
+
+        ctx = (
+            self.adapter_controller.disable_adapter()
+            if self.adapter_controller is not None and hasattr(self.adapter_controller, "disable_adapter")
+            else contextlib.nullcontext()
+        )
+        with torch.no_grad(), ctx:
+            return self.model.generate(**generate_kwargs)
 
     def generate(
         self,
@@ -149,7 +184,7 @@ class BankingLLMExplainer:
         rag_context: str,
         decision_summary: str,
         temperature: float = 0.15,
-        max_new_tokens: int = 180,
+        max_new_tokens: int = 190,
     ) -> ExplanationResult:
         if temperature <= 0.0:
             raise ValueError("temperature debe ser mayor que 0.")
@@ -170,8 +205,6 @@ class BankingLLMExplainer:
                 response_text=text,
             )
 
-        import torch
-
         messages = [
             {"role": "system", "content": self.SYSTEM_PROMPT},
             {"role": "user", "content": self.build_user_prompt(query, rag_context, decision_summary)},
@@ -188,15 +221,17 @@ class BankingLLMExplainer:
         encoded = {k: v.to(self.device) for k, v in encoded.items()}
         input_len = encoded["input_ids"].shape[-1]
 
-        with torch.no_grad():
-            output_ids = self.model.generate(
+        output_ids = self._decode_with_optional_adapter_disabled(
+            {
                 **encoded,
-                max_new_tokens=max_new_tokens,
-                do_sample=True,
-                temperature=float(temperature),
-                top_p=0.9 if temperature > 0.3 else 0.85,
-                pad_token_id=self.tokenizer.eos_token_id,
-            )
+                "max_new_tokens": max_new_tokens,
+                "do_sample": True,
+                "temperature": float(temperature),
+                "top_p": 0.9 if temperature > 0.3 else 0.85,
+                "use_cache": True,
+                "pad_token_id": self.tokenizer.eos_token_id,
+            }
+        )
 
         generated_tokens = output_ids[0][input_len:]
         response_text = self.tokenizer.decode(generated_tokens, skip_special_tokens=True).strip()
@@ -205,6 +240,62 @@ class BankingLLMExplainer:
             model_name=self.model_name,
             response_text=response_text,
         )
+
+    def generate_batch(
+        self,
+        items: list[tuple[str, str, str]],
+        temperature: float = 0.15,
+        max_new_tokens: int = 190,
+    ) -> list[ExplanationResult]:
+        """
+        Genera múltiples respuestas en un solo batch forward (ej. Modelo 4A + Modelo 4B),
+        reduciendo casi a la mitad el tiempo de inferencia en CPU al leer los pesos una sola vez por paso.
+        """
+        if not items:
+            return []
+        if self.backend == "mock" or len(items) == 1:
+            return [self.generate(q, r, d, temperature=temperature, max_new_tokens=max_new_tokens) for q, r, d in items]
+
+        rendered_prompts: list[str] = []
+        for q, r, d in items:
+            msgs = [
+                {"role": "system", "content": self.SYSTEM_PROMPT},
+                {"role": "user", "content": self.build_user_prompt(q, r, d)},
+            ]
+            rendered_prompts.append(
+                self.tokenizer.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
+            )
+
+        prev_side = getattr(self.tokenizer, "padding_side", "right")
+        if self.tokenizer.pad_token is None:
+            self.tokenizer.pad_token = self.tokenizer.eos_token
+        try:
+            self.tokenizer.padding_side = "left"
+            batch_enc = self.tokenizer(rendered_prompts, return_tensors="pt", padding=True)
+        finally:
+            self.tokenizer.padding_side = prev_side
+
+        batch_enc = {k: v.to(self.device) for k, v in batch_enc.items()}
+        padded_input_len = batch_enc["input_ids"].shape[-1]
+
+        output_ids = self._decode_with_optional_adapter_disabled(
+            {
+                **batch_enc,
+                "max_new_tokens": max_new_tokens,
+                "do_sample": True,
+                "temperature": float(temperature),
+                "top_p": 0.9 if temperature > 0.3 else 0.85,
+                "use_cache": True,
+                "pad_token_id": self.tokenizer.eos_token_id,
+            }
+        )
+
+        results: list[ExplanationResult] = []
+        for i in range(len(items)):
+            gen_toks = output_ids[i][padded_input_len:]
+            txt = self.tokenizer.decode(gen_toks, skip_special_tokens=True).strip()
+            results.append(ExplanationResult(temperature=temperature, model_name=self.model_name, response_text=txt))
+        return results
 
     def compare_temperatures(
         self,

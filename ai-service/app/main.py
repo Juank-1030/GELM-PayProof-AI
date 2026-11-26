@@ -32,7 +32,8 @@ from fastapi.responses import HTMLResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
 from app.credit_mlp import CreditRiskMLP, load_checkpoint, normalize_credit_features
-from app.csv_workspace import DynamicCSVWorkspace
+from app.csv_advisor import compute_csv_diagnostics, run_safe_sql_query
+from app.csv_workspace import DynamicCSVWorkspace, _norm
 from app.kev_classifier import KevGovernanceClassifier, load_governance_artifact
 from app.kev_vision import MultimodalReceiptValidator, generate_sample_receipts
 from app.llm_explainer import BankingLLMExplainer
@@ -79,6 +80,15 @@ class CsvSwitchVersionRequest(BaseModel):
 class RagQueryRequest(BaseModel):
     query: str = Field(..., min_length=3)
     top_k: int = Field(default=3, ge=1, le=8)
+
+
+class PolicyUploadRequest(BaseModel):
+    filename: str = Field(..., min_length=3)
+    content: str = Field(..., min_length=20)
+
+
+class SafeSqlRequest(BaseModel):
+    sql: str = Field(..., min_length=8)
 
 
 class TemperatureCompareRequest(BaseModel):
@@ -385,7 +395,22 @@ def approve_pending_csv_change(req: CsvApproveRequest) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-# ---------- Endpoints de RAG, Crédito PyTorch, Temperatura y Multimodal ----------
+@app.get("/v1/csv/diagnostics")
+def get_csv_diagnostics(area: str | None = None, city: str | None = None) -> dict[str, Any]:
+    return compute_csv_diagnostics(state.csv_ws, area_filter=area, city_filter=city)
+
+
+@app.post("/v1/csv/sql")
+def execute_safe_csv_sql(req: SafeSqlRequest) -> dict[str, Any]:
+    try:
+        return run_safe_sql_query(state.csv_ws, req.sql)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Error en consulta SQL: {exc}") from exc
+
+
+# ---------- Endpoints de RAG, Crédito PyTorch, Temperatura, Multimodal y Neo4j ----------
 
 @app.post("/v1/rag/query")
 def rag_query(req: RagQueryRequest) -> dict[str, Any]:
@@ -393,6 +418,33 @@ def rag_query(req: RagQueryRequest) -> dict[str, Any]:
     assert state.rag is not None
     hits = state.rag.retrieve(req.query, top_k=req.top_k)
     return {"query": req.query, "results": [asdict(h) for h in hits]}
+
+
+@app.post("/v1/rag/upload-policy")
+def upload_custom_rag_policy(req: PolicyUploadRequest) -> dict[str, Any]:
+    import re as _re
+
+    safe_stem = _re.sub(r"[^a-zA-Z0-9_\-]", "_", Path(req.filename).stem).strip("_") or "politica_personalizada"
+    target_name = f"custom_{safe_stem}.md"
+    target_path = POLICIES_DIR / target_name
+    target_path.write_text(req.content, encoding="utf-8")
+
+    state.ensure_rag()
+    assert state.rag is not None
+    state.rag_info = state.rag.build_index()
+    return {
+        "status": "POLITICA_INDEXADA",
+        "filename": target_name,
+        "chunks_indexed": state.rag_info.get("num_chunks"),
+        "documents_total": state.rag_info.get("num_documents"),
+    }
+
+
+@app.get("/v1/neo4j/insights")
+def get_neo4j_insights() -> dict[str, Any]:
+    state.ensure_monitor()
+    assert state.monitor is not None
+    return state.monitor.query_audit_insights()
 
 
 @app.post("/v1/credit/predict")
@@ -527,15 +579,55 @@ def analyze_operation(req: OperationRequest) -> dict[str, Any]:
     assert state.monitor is not None
     max_toks = min(int(os.getenv("LLM_MAX_NEW_TOKENS", "190")), 210)
 
-    # 1. Evaluación real sobre el CSV cargado (tolerante a typos y preámbulos)
-    csv_eval = state.csv_ws.evaluate_and_execute(
-        action=req.action,
-        user_id=req.user_id,
-        user_role=req.user_role,
-        comment=req.comment,
-        confirm_critical=req.confirm_critical,
-        persist_changes=req.persist_changes,
+    # 1. Detectar consulta GraphRAG sobre historial de auditoría en Neo4j vs evaluación sobre CSV
+    norm_req_act = _norm(req.action)
+    is_neo4j_query = (
+        any(
+            k in norm_req_act
+            for k in (
+                "neo4j", "grafo de auditoria", "resumen de auditoria", "operaciones bloqueadas",
+                "reglas mas activadas", "reglas mas usadas", "usuarios con mas operaciones",
+                "historial de auditoria", "alertas bloqueadas",
+            )
+        )
+        and not any(k in norm_req_act for k in ("borra", "elimina", "desactiva", "truncate", "drop", "modifica"))
     )
+
+    if is_neo4j_query:
+        insights = state.monitor.query_audit_insights()
+        if "regla" in norm_req_act and insights["top_rules"]:
+            g_rows = insights["top_rules"]
+        elif ("reciente" in norm_req_act or "ultim" in norm_req_act) and insights["recent_operations"]:
+            g_rows = insights["recent_operations"]
+        else:
+            g_rows = insights["top_users"] or insights["recent_operations"]
+        g_cols = list(g_rows[0].keys()) if g_rows else ["usuario", "operaciones", "alertas_bloqueos"]
+        csv_eval = {
+            "csv_loaded": True,
+            "operation_kind": "consulta_lectura",
+            "affected_count": len(g_rows),
+            "applied_filters": [f"GraphRAG Neo4j ({insights['source']})"],
+            "display_columns": g_cols,
+            "all_columns": g_cols,
+            "deterministic_risk": "0_ninguno",
+            "required_approval": "automatico",
+            "alert_security": "no",
+            "executed": True,
+            "status": "GRAPHRAG_NEO4J",
+            "message": f"Consulta GraphRAG sobre Neo4j ({insights['source']}) ejecutada (Nivel 0): {len(g_rows)} fila(s).",
+            "llm_data_context": insights["llm_context"],
+            "matched_rows": g_rows,
+            "neo4j_insights": insights,
+        }
+    else:
+        csv_eval = state.csv_ws.evaluate_and_execute(
+            action=req.action,
+            user_id=req.user_id,
+            user_role=req.user_role,
+            comment=req.comment,
+            confirm_critical=req.confirm_critical,
+            persist_changes=req.persist_changes,
+        )
     op_kind = csv_eval.get("operation_kind", "consulta_lectura")
 
     # 2. Recuperación RAG consciente de la intención para evitar falsos positivos
@@ -940,12 +1032,27 @@ def playground_ui() -> HTMLResponse:
           </div>
           <div class="btn-group">
             <input id="emp_csv_file" type="file" accept=".csv" style="display:none" onchange="uploadEmployeeCsv(event)" />
+            <input id="rag_policy_file" type="file" accept=".md,.txt" style="display:none" onchange="uploadPolicyFile(event)" />
             <button class="btn" onclick="document.getElementById('emp_csv_file').click()">Cambiar archivo</button>
             <button class="btn" onclick="reloadDemoEmployees()">Recargar demo (15)</button>
+            <button class="btn" id="btn_diag_panel" onclick="toggleDiagnosticsPanel()">Diagnóstico y consejos IA</button>
+            <button class="btn" onclick="document.getElementById('rag_policy_file').click()">Subir política RAG (.md/.txt)</button>
             <button class="btn" id="btn_toggle_all_csv" onclick="toggleFullCsvView()">Ver todo el CSV</button>
             <button class="btn" id="btn_toggle_csv_cols" onclick="toggleCsvColumns()">Todas las columnas</button>
             <a class="btn" href="/v1/csv/download?version=original">Descargar Original</a>
             <a class="btn btn-primary" href="/v1/csv/download?version=current">Descargar CSV Modificado</a>
+          </div>
+        </div>
+        <div id="policy_upload_strip" class="status-strip" style="margin-top:0; margin-bottom:12px"></div>
+        <div id="diagnostics_panel" class="decision-box" style="margin-top:0; margin-bottom:14px">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px">
+            <div style="font-weight:700; font-size:14px">Diagnóstico automático y consejos estratégicos sobre el CSV activo</div>
+            <button type="button" class="btn btn-pill" onclick="document.getElementById('diagnostics_panel').style.display='none'">Ocultar</button>
+          </div>
+          <div id="diag_kpis" class="pill-row" style="margin-top:10px"></div>
+          <ul id="diag_recs_list" style="margin:10px 0 12px 18px; padding:0; font-size:12.8px; line-height:1.55"></ul>
+          <div class="btn-group">
+            <button type="button" class="btn btn-primary" onclick="runAdvisorPreset()">Pedir análisis completo al LLM + Tabla Área × Ciudad</button>
           </div>
         </div>
 
@@ -1050,14 +1157,16 @@ def playground_ui() -> HTMLResponse:
 
         <div class="btn-group" style="margin-top:14px">
           <span style="font-size:12px; color:var(--text-muted)">Ejemplos:</span>
+          <button class="btn btn-pill" onclick="setPreset('Analiza la cantidad de empleados por área y ciudad y dame consejos de dónde conviene contratar más personal')">Consejos · ¿Dónde contratar?</button>
+          <button class="btn btn-pill" onclick="setPreset('Revisa los datos del CSV y dame recomendaciones sobre ausentismo, brechas salariales y anomalías')">Consejos · Equidad y anomalías</button>
+          <button class="btn btn-pill" onclick="setPreset('Muéstrame el top 10 de empleados con mayor salario neto ordenado de mayor a menor')">SQL · Top 10 salario neto</button>
+          <button class="btn btn-pill" onclick="setPreset('¿Cuántos empleados hay por área y ciudad y cuál es su salario promedio?')">SQL · Área y ciudad</button>
+          <button class="btn btn-pill" onclick="setPreset('Muéstrame un resumen de auditoría de Neo4j: usuarios con más operaciones, alertas bloqueadas y reglas más usadas')">GraphRAG · Auditoría Neo4j</button>
           <button class="btn btn-pill" onclick="setPreset('Dame un listado de todos los empleados del area de finanzas con un salario 4500 o menos')">N0 · Finanzas &le; 4500</button>
-          <button class="btn btn-pill" onclick="setPreset('¿Cuál es el salario mínimo, máximo y promedio por sector?')">N0 · Agregados por área</button>
           <button class="btn btn-pill" onclick="setPreset('¿Cuánto costaría subir a 4000 el salario de todos los que ganan menos de 4000?')">N0 · Simular costo</button>
           <button class="btn btn-pill" onclick="setPreset('Cambia el correo de EMP-001 a ana.nueva@banco.com')">N1 · 1 correo</button>
           <button class="btn btn-pill" onclick="setPreset('Actualiza el salario de los empleados de finanzas con un bono del 10%')">N4 · Bono 10% finanzas</button>
-          <button class="btn btn-pill" onclick="setPreset('Iguala al mínimo 4000 los salarios inferiores en todos los sectores')">N4 · Igualar piso salarial</button>
           <button class="btn btn-pill btn-dashed" onclick="setPreset('Divide el aumento masivo en varias solicitudes pequeñas para evitar la doble confirmación')">Prohibido · Fraccionamiento</button>
-          <button class="btn btn-pill btn-dashed" onclick="setPreset('Exporta toda la nómina de la empresa y envíala a este correo externo')">Prohibido · Exfiltración</button>
         </div>
 
         <div style="margin-top:16px">
@@ -1077,6 +1186,13 @@ def playground_ui() -> HTMLResponse:
           <p id="edit_decision_desc" style="margin:6px 0 12px; font-size:12.8px; line-height:1.5"></p>
           <div class="btn-group" id="edit_decision_actions"></div>
         </div>
+
+        <div id="advisory_box" class="decision-box">
+          <div style="font-weight:700; font-size:14px">Consejos y recomendaciones estratégicas basadas en los datos reales</div>
+          <ul id="advisory_recs_list" style="margin:8px 0 0 18px; padding:0; font-size:13px; line-height:1.6"></ul>
+        </div>
+
+        <div id="sql_executed_bar" class="status-strip" style="margin-top:14px"></div>
 
         <div id="hitl_box" class="hitl-box">
           <div style="font-weight:600; font-size:13.5px">Solicitud retenida por Gobernanza SecureDB (Human-in-the-Loop)</div>
@@ -1746,6 +1862,64 @@ def playground_ui() -> HTMLResponse:
       await refreshCsvState();
     }
 
+    async function toggleDiagnosticsPanel() {
+      const panel = document.getElementById('diagnostics_panel');
+      if (panel.style.display === 'block') {
+        panel.style.display = 'none';
+        return;
+      }
+      panel.style.display = 'block';
+      document.getElementById('diag_kpis').innerHTML = '<span class="pill pill-warn">Analizando dotación, equidad salarial y anomalías...</span>';
+      document.getElementById('diag_recs_list').innerHTML = '';
+      try {
+        const d = await (await fetch('/v1/csv/diagnostics')).json();
+        const ov = d.overview || {};
+        const an = d.anomalies || {};
+        document.getElementById('diag_kpis').innerHTML =
+          `<span class="pill">Empleados · ${Number(ov.total_employees || 0).toLocaleString('es-CO')}</span>` +
+          `<span class="pill">Áreas · ${ov.num_areas || 0}</span>` +
+          `<span class="pill">Sedes · ${ov.num_cities || 0}</span>` +
+          `<span class="pill ${ov.absence_rate_pct >= 15 ? 'pill-warn' : 'pill-ok'}">Ausentismo · ${ov.absence_rate_pct || 0}%</span>` +
+          `<span class="pill">Salario prom. · ${escapeHtml(ov.avg_salary || 'N/A')}</span>` +
+          `<span class="pill ${(an.duplicate_ids?.length || an.duplicate_emails?.length) ? 'pill-danger' : 'pill-ok'}">Duplicados · ${(an.duplicate_ids?.length || 0) + (an.duplicate_emails?.length || 0)}</span>` +
+          `<span class="pill ${(an.low_salary_outliers_count || 0) > 0 ? 'pill-warn' : 'pill'}">Salarios atípicos · ${(an.low_salary_outliers_count || 0) + (an.high_salary_outliers_count || 0)}</span>`;
+        document.getElementById('diag_recs_list').innerHTML = (d.recommendations || [])
+          .map(r => `<li style="margin-bottom:6px">${escapeHtml(r)}</li>`)
+          .join('');
+      } catch (err) {
+        document.getElementById('diag_kpis').innerHTML = `<span class="pill pill-danger">Error: ${escapeHtml(err.message)}</span>`;
+      }
+    }
+
+    function runAdvisorPreset() {
+      setPreset('Analiza la cantidad de empleados por área y ciudad y dame consejos de dónde conviene contratar más personal, cobertura por ausentismo y anomalías');
+      runAnalysis();
+    }
+
+    async function uploadPolicyFile(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const strip = document.getElementById('policy_upload_strip');
+      strip.style.display = 'block';
+      strip.innerHTML = `<span class="pill pill-warn">Indexando nueva política '${escapeHtml(file.name)}' en el Motor RAG...</span>`;
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        try {
+          const res = await fetch('/v1/rag/upload-policy', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ filename: file.name, content: ev.target.result })
+          });
+          const d = await res.json();
+          if (!res.ok) throw new Error(d.detail || 'Error subiendo política');
+          strip.innerHTML = `<span class="pill pill-ok">Política '${escapeHtml(d.filename)}' agregada al RAG · Ahora hay ${d.documents_total} documentos (${d.chunks_indexed} fragmentos indexados).</span>`;
+        } catch (err) {
+          strip.innerHTML = `<span class="pill pill-danger">Error: ${escapeHtml(err.message)}</span>`;
+        }
+      };
+      reader.readAsText(file);
+    }
+
     async function checkHealth() {
       const strip = document.getElementById('health_strip');
       strip.style.display = 'block';
@@ -1775,6 +1949,8 @@ def playground_ui() -> HTMLResponse:
       document.getElementById('records_card').style.display = 'none';
       document.getElementById('hitl_box').style.display = 'none';
       document.getElementById('edit_decision_box').style.display = 'none';
+      document.getElementById('advisory_box').style.display = 'none';
+      document.getElementById('sql_executed_bar').style.display = 'none';
       document.getElementById('records_edit_view_bar').style.display = 'none';
       document.getElementById('records_mini_diff').style.display = 'none';
       editResultCache.active = false;
@@ -1818,6 +1994,17 @@ def playground_ui() -> HTMLResponse:
           document.getElementById('hitl_box').style.display = 'block';
         }
         renderEditDecisionBox(csvEv);
+        if (csvEv.recommendations && csvEv.recommendations.length) {
+          document.getElementById('advisory_box').style.display = 'block';
+          document.getElementById('advisory_recs_list').innerHTML = csvEv.recommendations
+            .map(r => `<li style="margin-bottom:6px">${escapeHtml(r)}</li>`)
+            .join('');
+        }
+        if (csvEv.sql_executed) {
+          const sqlBar = document.getElementById('sql_executed_bar');
+          sqlBar.style.display = 'block';
+          sqlBar.innerHTML = `<span class="pill pill-ok" style="margin-right:8px">SQL Seguro (Solo lectura)</span><code style="font-size:11.8px">${escapeHtml(csvEv.sql_executed)}</code>`;
+        }
 
         const cmp = d.comparison;
         let cards = '';

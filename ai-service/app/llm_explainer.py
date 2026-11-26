@@ -157,6 +157,25 @@ class BankingLLMExplainer:
         self.model.eval()
 
     def build_user_prompt(self, query: str, rag_context: str, decision_summary: str) -> str:
+        if "DIAGNÓSTICO Y CONSEJOS" in decision_summary:
+            return (
+                f"Solicitud de asesoría del usuario:\n{query}\n\n"
+                f"Datos reales y hallazgos calculados sobre el CSV:\n{decision_summary}\n\n"
+                f"Políticas normativas aplicables (RAG):\n{rag_context}\n\n"
+                "Actúa como asesor estratégico de RRHH y finanzas. Redacta un párrafo ejecutivo completo "
+                "(3 a 5 oraciones, cerrando con punto final) con consejos concretos basados estrictamente "
+                "en los datos anteriores: indica en qué área y ciudad conviene contratar o reforzar personal, "
+                "el costo mensual estimado por persona, si hay ausentismo o anomalías que atender y el nivel de riesgo (Nivel 0)."
+            )
+        if "CONSULTA GRAPHRAG EN NEO4J" in decision_summary:
+            return (
+                f"Pregunta de auditoría sobre el grafo Neo4j:\n{query}\n\n"
+                f"Resultados reales consultados en Neo4j:\n{decision_summary}\n\n"
+                f"Contexto normativo (RAG):\n{rag_context}\n\n"
+                "Redacta un resumen ejecutivo completo (3 a 4 oraciones, cerrando con punto final) "
+                "explicando los hallazgos de auditoría del grafo Neo4j (usuarios con más operaciones o alertas "
+                "y reglas normativas más activadas) con una breve recomendación de control."
+            )
         return (
             f"Consulta / Operación bancaria:\n{query}\n\n"
             f"Dictamen del motor de riesgo:\n{decision_summary}\n\n"

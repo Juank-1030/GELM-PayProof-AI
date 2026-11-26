@@ -877,6 +877,13 @@ class DynamicCSVWorkspace:
         if is_simulation:
             return self._run_salary_simulation(action)
 
+        # 1B-bis. Analítica avanzada, Consejos/Recomendaciones estratégicas y SQL seguro (Top N, Área × Ciudad, Contratación)
+        from app.csv_advisor import run_advanced_analytics_query
+
+        adv_result = run_advanced_analytics_query(self, action)
+        if adv_result is not None:
+            return adv_result
+
         # 1C. Detectar CONSULTAS AGREGADAS POR SECTOR / ÁREA / SEDE (Casos 155, 158-160, 162, 186, 224, 225)
         is_aggregate = any(
             k in norm_act

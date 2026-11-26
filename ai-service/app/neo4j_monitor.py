@@ -232,6 +232,102 @@ class Neo4jMonitoringClient:
             ],
         }
 
+    def query_audit_insights(self) -> dict[str, Any]:
+        """
+        GraphRAG bidireccional sobre Neo4j AuraDB (o espejo local):
+        consulta usuarios con más operaciones/bloqueos, reglas RAG más activadas,
+        distribución de riesgo y alertas recientes para fundamentar respuestas del LLM.
+        """
+        if self.connected and self.driver is not None:
+            q_users = """
+            MATCH (u:Usuario)-[:SOLICITA]->(op:Operacion)-[:REQUIERE_AUTORIDAD]->(r:RolSecureDB)
+            RETURN u.id AS usuario, u.rol AS rol, count(op) AS operaciones,
+                   sum(CASE WHEN op.alerta_seguridad = 'si' OR r.nivel_riesgo = 'prohibido' THEN 1 ELSE 0 END) AS alertas_bloqueos
+            ORDER BY operaciones DESC LIMIT 10
+            """
+            q_rules = """
+            MATCH (op:Operacion)-[s:SUSTENTADA_EN]->(reg:ReglaNormativa)
+            RETURN reg.id AS regla, reg.politica AS politica, count(op) AS activaciones,
+                   round(avg(s.similitud_coseno), 4) AS similitud_media
+            ORDER BY activaciones DESC LIMIT 8
+            """
+            q_recent = """
+            MATCH (u:Usuario)-[:SOLICITA]->(op:Operacion)-[:REQUIERE_AUTORIDAD]->(r:RolSecureDB)
+            RETURN op.id AS operacion_id, u.id AS usuario, r.nivel_riesgo AS riesgo,
+                   op.alerta_seguridad AS alerta, op.descripcion AS descripcion, op.timestamp AS fecha
+            ORDER BY op.timestamp DESC LIMIT 10
+            """
+            with self.driver.session() as session:
+                top_users = [dict(rec) for rec in session.run(q_users)]
+                top_rules = [dict(rec) for rec in session.run(q_rules)]
+                recent_ops = [dict(rec) for rec in session.run(q_recent)]
+            source = "neo4j_live"
+        else:
+            from collections import Counter
+
+            u_ops: Counter[tuple[str, str]] = Counter()
+            u_alerts: Counter[tuple[str, str]] = Counter()
+            r_cnt: Counter[tuple[str, str]] = Counter()
+            r_sim_sum: dict[tuple[str, str], float] = {}
+            for ev in self.events:
+                uk = (ev.user_id, ev.user_role)
+                u_ops[uk] += 1
+                if ev.alert_security == "si" or ev.risk_level == "prohibido":
+                    u_alerts[uk] += 1
+                for rule in ev.rag_rules:
+                    rk = (str(rule.get("rule_id", "")), str(rule.get("policy_file", "")))
+                    r_cnt[rk] += 1
+                    r_sim_sum[rk] = r_sim_sum.get(rk, 0.0) + float(rule.get("cosine_similarity", 0.0))
+
+            top_users = [
+                {"usuario": u, "rol": rol, "operaciones": cnt, "alertas_bloqueos": u_alerts[(u, rol)]}
+                for (u, rol), cnt in u_ops.most_common(10)
+            ]
+            top_rules = [
+                {
+                    "regla": rid,
+                    "politica": pfile,
+                    "activaciones": cnt,
+                    "similitud_media": round(r_sim_sum[(rid, pfile)] / max(1, cnt), 4),
+                }
+                for (rid, pfile), cnt in r_cnt.most_common(8)
+            ]
+            recent_ops = [
+                {
+                    "operacion_id": ev.operation_id,
+                    "usuario": ev.user_id,
+                    "riesgo": ev.risk_level,
+                    "alerta": ev.alert_security,
+                    "descripcion": ev.description[:90],
+                    "fecha": ev.timestamp,
+                }
+                for ev in reversed(self.events[-10:])
+            ]
+            source = "local_mirror"
+
+        summary_users = "; ".join(
+            f"{u['usuario']} ({u.get('rol', '')}): {u['operaciones']} ops, {u['alertas_bloqueos']} alertas/bloqueos"
+            for u in top_users[:5]
+        ) or "Sin usuarios registrados aún"
+        summary_rules = "; ".join(
+            f"{r['regla']} ({r['activaciones']}x, cos={r['similitud_media']})"
+            for r in top_rules[:5]
+        ) or "Sin reglas activadas aún"
+
+        llm_ctx = (
+            f"CONSULTA GRAPHRAG EN NEO4J (fuente={source}):\n"
+            f"- Usuarios más activos: {summary_users}.\n"
+            f"- Reglas normativas más activadas: {summary_rules}.\n"
+            f"- Operaciones recientes consultadas: {len(recent_ops)}."
+        )
+        return {
+            "source": source,
+            "top_users": top_users,
+            "top_rules": top_rules,
+            "recent_operations": recent_ops,
+            "llm_context": llm_ctx,
+        }
+
     def export_cypher(self, output_path: str | Path) -> Path:
         out = Path(output_path)
         out.parent.mkdir(parents=True, exist_ok=True)

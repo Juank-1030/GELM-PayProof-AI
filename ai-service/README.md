@@ -83,6 +83,7 @@ ai-service/
 │   ├── empleados_demo.csv       # CSV inicial de empleados con columnas desordenadas
 │   └── risk_dataset.jsonl       # Dataset consolidado SecureDB (+ train/val/test.jsonl)
 ├── artifacts/                   # Pesos entrenados en Colab (kev_lora_securedb/, credit_mlp.pt, gráficas y Cypher)
+├── docs/evidencias/             # Capturas verificables del entrenamiento en Colab y el grafo en vivo en Neo4j AuraDB
 ├── tests/                       # 10 suites automatizadas con pytest
 ├── Dockerfile                   # Imagen reproducible Python 3.11 + PyTorch CPU + Transformers v5
 ├── docker-compose.yml           # Orquestación local con volúmenes en vivo y caché persistente de Hugging Face
@@ -255,7 +256,9 @@ Todos los resultados siguientes provienen de las corridas verificables guardadas
 
 ### Evidencia 1 — Preprocesamiento de Corpus y Ley de Zipf (`evidencia1_corpus_stats.json`)
 - **Documentos indexados:** 7 políticas normativas (`46` fragmentos con ventana $K=90$, solapamiento $15$).
-- **Reducción de ruido:** `22,217 -> 19,300` caracteres (**-13.13%**) y vocabulario `|V|` compacto de `1,451 -> 930` tokens (`883` de contenido), siguiendo la distribución potencial de la Ley de Zipf (`evidencia1_ley_zipf.png`).
+- **Reducción de ruido:** `22,217 -> 19,300` caracteres (**-13.13%**) y vocabulario `|V|` compacto de `1,451 -> 930` tokens (`883` de contenido), siguiendo la distribución potencial de la Ley de Zipf.
+
+![Evidencia 1: Distribución de Frecuencias vs Ley de Zipf en Google Colab](docs/evidencias/colab_evidencia1_zipf.jpg)
 
 ### Evidencia 2 — Red Neuronal PyTorch `CreditRiskMLP` (`credit_mlp_metrics.json`)
 Entrenada 80 épocas con `SGD (momentum=0.9)` y `F.binary_cross_entropy` sobre 1,000 solicitudes (`800` train / `100` val / `100` test):
@@ -268,6 +271,8 @@ Entrenada 80 épocas con `SGD (momentum=0.9)` y `F.binary_cross_entropy` sobre 1
 
 - **Métricas en `credit_test.jsonl` (100 casos):** `BCE Loss = 0.00123`, `Accuracy = 1.00`, `Precision = 1.00`, `Recall = 1.00`, `F1 = 1.00`, `ROC-AUC = 1.00`.
 
+![Evidencia 2: Convergencia BCE Loss y Exactitud según tasa de aprendizaje alfa en PyTorch](docs/evidencias/colab_evidencia2_pytorch_bce.jpg)
+
 ### Fine-Tuning LoRA del Clasificador SecureDB (`kev_lora_securedb/governance_meta.json`)
 Entrenado en **Google Colab GPU T4 (`cuda`)** sobre `1,320` casos balanceados (`220` por clase, split 80/10/10):
 - **Parámetros entrenados:** `2,177,040` de `496,209,808` (**0.439%**) mediante adaptador LoRA (`r=16, α=32`) en `q_proj, k_proj, v_proj, o_proj` + 4 cabezales lineales.
@@ -275,6 +280,31 @@ Entrenado en **Google Colab GPU T4 (`cuda`)** sobre `1,320` casos balanceados (`
 - **Resultados sobre `test.jsonl` (132 muestras, 22 por clase):**
   - `test_risk_accuracy = 1.00` · `test_forbidden_recall = 1.00` · `test_reversible_accuracy = 1.00` · `test_alert_accuracy = 1.00`
   - Calibración de temperatura: $T = 0.9968$ · `ECE = 0.0001` · `Brier Score = 0.0` · Latencia en GPU: **`10.28 ms/muestra`**.
+
+### Evidencia 4 — Efecto de la Temperatura ($\tau$) en Softmax y Decoder Transformers v5
+Contraste entre temperatura baja ($\tau = 0.15$, entropía $H = 0.01$ bits, `max P = 1.00`, determinístico para banca) frente a $\tau = 0.7$ ($H = 1.05$ bits) y $\tau = 1.2$ ($H = 1.69$ bits, alta variabilidad) ejecutado sobre `Qwen/Qwen2.5-1.5B-Instruct` en GPU T4:
+
+![Evidencia 4: Efecto de la Temperatura tau en la Distribución Softmax](docs/evidencias/colab_evidencia4_softmax_tau.png)
+
+### Paso 7 — Módulo Multimodal (`Qwen2-VL-2B-Instruct`) y Atención $(Q, K, V)$
+Verificación numérica de los pesos de atención $\text{softmax}(QK^T / \sqrt{d_k}) = [0.4852, 0.2292, 0.2856]$ y validación visual zero-shot sobre comprobantes bancarios (íntegro vs. adulterado):
+
+![Paso 7: Atención Q,K,V y Comprobantes Bancarios en Qwen2-VL](docs/evidencias/colab_paso7_multimodal_qwen2vl.png)
+
+### Paso 8 — Redes de Auditoría y Monitoreo en Grafo con Neo4j AuraDB (En Vivo)
+Cada decisión de los modelos de IA (`KevLoRA-SecureDB`, `CreditRiskMLP-PyTorch`, `Qwen2-VL-Multimodal`, `fusion`, `compare_all`) queda trazada con firma **SHA-256**, relacionando `(:Usuario)-[:SOLICITA]->(:Operacion)`, `[:EVALUADA_POR]->(:ModeloIA)`, `[:SUSTENTADA_EN]->(:ReglaNormativa)` y `[:REQUIERE_AUTORIDAD]->(:RolSecureDB)`.
+
+**1. Grafo completo en Neo4j AuraDB Studio (`48` nodos, `111` relaciones: `19` operaciones, `6` modelos IA, `14` reglas RAG, `5` roles SecureDB y `4` usuarios):**
+
+![Neo4j AuraDB Grafo Completo](docs/evidencias/neo4j_aura_grafo_completo.jpg)
+
+**2. Vista enfocada de las últimas 6 operaciones en Neo4j AuraDB (`26` nodos, `33` relaciones completas):**
+
+![Neo4j AuraDB Últimas 6 Operaciones](docs/evidencias/neo4j_aura_ultimas_operaciones.jpg)
+
+**3. Grafo etiquetado de los 4 escenarios integrados exportado desde Colab (con similitudes coseno `0.85–0.88` y decisiones de cada modelo):**
+
+![Grafo de Monitoreo Neo4j con Etiquetas de Modelos y Reglas RAG](docs/evidencias/colab_paso8_grafo_monitoreo.jpg)
 
 ### Optimización de Latencia en Inferencia Local (CPU Docker)
 - **Antes:** `~66.7 s` en `compare_all` debido a recargas alternadas entre LoRA y Decoder (~24 s) + dos generaciones secuenciales de 380 tokens (~42 s).

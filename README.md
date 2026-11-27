@@ -29,7 +29,17 @@ cd ai-service
 docker compose exec ai-service pytest -v
 ```
 
-> Para la guía detallada paso a paso de **ejecución**, **entrenamiento en Colab**, **resultados cuantitativos**, **discusión de limitaciones** y **glosario técnico**, consulta **[`ai-service/README.md`](ai-service/README.md)**.
+### Evidencias Visuales Rápidas (Entrenamiento PyTorch/Colab y Grafo Neo4j AuraDB)
+
+| Entrenamiento PyTorch (`CreditRiskMLP` · Sensibilidad $\alpha$) | Monitoreo y Auditoría en Vivo (`Neo4j AuraDB` · 48 nodos, 111 relaciones) |
+|---|---|
+| ![Entrenamiento PyTorch BCE](ai-service/docs/evidencias/colab_evidencia2_pytorch_bce.jpg) | ![Neo4j AuraDB En Vivo](ai-service/docs/evidencias/neo4j_aura_grafo_completo.jpg) |
+
+| Softmax y Temperatura ($\tau$) en `Qwen2.5-1.5B` | Grafo de Escenarios Integrados (LoRA + MLP + Multimodal + RAG) |
+|---|---|
+| ![Softmax Temperatura](ai-service/docs/evidencias/colab_evidencia4_softmax_tau.png) | ![Grafo Monitoreo Etiquetado](ai-service/docs/evidencias/colab_paso8_grafo_monitoreo.jpg) |
+
+> Para la guía detallada paso a paso de **ejecución**, **entrenamiento en Colab**, **todas las evidencias visuales**, **resultados cuantitativos**, **discusión de limitaciones** y **glosario técnico**, consulta **[`ai-service/README.md`](ai-service/README.md)**.
 
 ---
 

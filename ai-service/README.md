@@ -249,6 +249,14 @@ pytest -v --cov=app --cov-report=term-missing
 3. **Experimento temperatura:** Contrasta una misma pregunta normativa con $\tau = 0.15$ (bancario determinístico) vs. $\tau = 1.10$ (alta variabilidad).
 4. **Validación visual:** Contrasta un comprobante bancario íntegro frente a uno adulterado bajo la Regla 3C.
 
+### Jerarquía de Roles y Catálogo de Reglas (Políticas `01`–`07`)
+- **4 niveles de autoridad en `ROLE_RANK` (`app/csv_workspace.py`):**
+  - **Rango 0 (Solo lectura):** `Agente IA / RPA`, `TransferAgent`, `FinancialAgent`, `ComplianceAgent` → solo `0_ninguno` (`automatico`); nunca auto-aprueban escrituras.
+  - **Rango 1:** `Operador N1`, `Tesorería / Operador de pagos`, `Cuentas por pagar` → hasta `1_bajo` (1 campo no financiero) con comentario $\ge 10$ caracteres.
+  - **Rango 2:** `Supervisor N2`, `Nómina / Recursos Humanos`, `Cumplimiento (KYC-AML)`, `Auditor` → hasta `2_medio` (2–10 cambios no financieros o 1 campo PII).
+  - **Rango 3:** `Administrador N3`, `Aprobador (CFO / Director)`, `Seguridad (SOC / CISO)`, `Administrador de políticas` → `3_alto` (1 cambio financiero) y `4_critico` (lotes financieros con confirmación reforzada). Ningún rol puede ejecutar acciones `prohibido`.
+- **7 políticas normativas en `data/policies/`:** **01** (`1A–1F` matriz de riesgo y SLA), **02** (`2A–2E` modificadores `+1/+2`, no delegación, independencia del rol, HITL $\ge 10$ caracteres, $p_{\max}<0.85$ y SHA-256), **03** (`3A–3C` KYC/AML y visión `KevImage`), **04** (`4A–4C` herramientas MCP), **05** (`5A–5D` acciones prohibidas e inyección), **06** (`6A–6C` scoring `CreditRiskMLP`, cuota $\le 28\%$, DTI $\le 40\%$, KYC obligatorio) y **07** (`7A–7D` PayProof, `payload_hash`/`HASH_MISMATCH`, nómina y anti-smurfing). Consulta el desglose regla por regla en [`README.md#3`](../README.md#3-reglas-normativas-políticas-0107-y-jerarquía-de-roles).
+
 ### Endpoints principales de la API
 | Método y Ruta | Descripción |
 |---|---|

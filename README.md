@@ -10,13 +10,14 @@ Sistema funcional de **Inteligencia Artificial Generativa Híbrida** construido 
 
 1. [Problema Práctico y Valor de la IA Generativa](#1-problema-práctico-y-valor-de-la-ia-generativa)
 2. [Scaffolding y Estructura Completa del Proyecto](#2-scaffolding-y-estructura-completa-del-proyecto)
-3. [Evidencias Visuales (Entrenamiento en Colab y Neo4j AuraDB)](#3-evidencias-visuales-entrenamiento-en-colab-y-neo4j-auradb)
-4. [Inicio Rápido Local con Docker (Paso a Paso)](#4-inicio-rápido-local-con-docker-paso-a-paso)
-5. [Entrenamiento Completo en Google Colab (GPU T4)](#5-entrenamiento-completo-en-google-colab-gpu-t4)
-6. [Ejecución de Pruebas Automatizadas (`pytest`)](#6-ejecución-de-pruebas-automatizadas-pytest)
-7. [Resumen de Resultados y Limitaciones](#7-resumen-de-resultados-y-limitaciones)
-8. [Glosario Rápido](#8-glosario-rápido)
-9. [Referencias Oficiales y Fuentes del Proyecto](#9-referencias-oficiales-y-fuentes-del-proyecto)
+3. [Reglas Normativas (Políticas 01–07) y Jerarquía de Roles](#3-reglas-normativas-políticas-0107-y-jerarquía-de-roles)
+4. [Evidencias Visuales (Entrenamiento en Colab y Neo4j AuraDB)](#4-evidencias-visuales-entrenamiento-en-colab-y-neo4j-auradb)
+5. [Inicio Rápido Local con Docker (Paso a Paso)](#5-inicio-rápido-local-con-docker-paso-a-paso)
+6. [Entrenamiento Completo en Google Colab (GPU T4)](#6-entrenamiento-completo-en-google-colab-gpu-t4)
+7. [Ejecución de Pruebas Automatizadas (`pytest`) y Cobertura (`84%`)](#7-ejecución-de-pruebas-automatizadas-pytest-y-cobertura-84)
+8. [Resumen de Resultados y Limitaciones](#8-resumen-de-resultados-y-limitaciones)
+9. [Glosario Rápido](#9-glosario-rápido)
+10. [Referencias Oficiales y Fuentes del Proyecto](#10-referencias-oficiales-y-fuentes-del-proyecto)
 
 ---
 
@@ -104,7 +105,55 @@ GELM-PayProof-AI/
 
 ---
 
-## 3. Evidencias Visuales (Entrenamiento en Colab y Neo4j AuraDB)
+## 3. Reglas Normativas (Políticas 01–07) y Jerarquía de Roles
+
+Todas las consultas, ediciones de CSV, evaluaciones crediticias y validaciones visuales son evaluadas frente a **7 políticas normativas** ubicadas en [`ai-service/data/policies/`](ai-service/data/policies/) (indexadas en vivo por el motor RAG) y aplicadas con estricto control de acceso en [`ai-service/app/csv_workspace.py`](ai-service/app/csv_workspace.py).
+
+### 3.1 Jerarquía de Roles (`Tipo de usuario / Rol`)
+
+El riesgo de una operación **nunca depende de quién la solicita** (**Regla 2C**), pero la **autorización para ejecutarla** sí depende del rango jerárquico del rol (`ROLE_RANK`):
+
+| Rango | Roles incluidos en la consola | Nivel máximo que puede ejecutar directamente | Comportamiento ante operaciones superiores |
+| :---: | :--- | :--- | :--- |
+| **Rango 0** *(Solo lectura)* | `Agente IA / RPA`, `Agente IA - TransferAgent`, `Agente IA - FinancialAgent`, `Agente IA - ComplianceAgent` | **`0_ninguno` (`automatico`)**: consultas, filtros, agregados, simulaciones sin guardar y SQL `SELECT`. | **Nunca puede auto-aprobar escrituras.** Cualquier edición (`1_bajo`..`4_critico`) queda retenida en **HITL** esperando un humano autorizado. |
+| **Rango 1** *(Operativo)* | `Operador N1`, `Tesorería / Operador de pagos`, `Cuentas por pagar` | Hasta **`1_bajo` (`operador_n1`)**: editar 1 campo no financiero (ej. correo, teléfono, ciudad/sede) con comentario justificativo $\ge 10$ caracteres. | Ediciones `2_medio`, `3_alto` o `4_critico` (salarios, bonos, lotes o PII) quedan **retenidas en HITL** para `Supervisor N2` o `Admin N3`. |
+| **Rango 2** *(Supervisión y Control)* | `Supervisor N2`, `Nómina / Recursos Humanos`, `Cumplimiento (KYC-AML)`, `Auditor (interno / externo)` | Hasta **`2_medio` (`supervisor_n2`)**: editar 2–10 registros no financieros o 1 campo PII sensible (documento, domicilio fiscal). | Ediciones financieras (`3_alto` / `4_critico`) requieren escalamiento y aprobación de **`Administrador N3`**. |
+| **Rango 3** *(Alta Autoridad)* | `Administrador N3`, `Aprobador (CFO / Director)`, `Seguridad (SOC / CISO)`, `Administrador de políticas` | **`3_alto` (`admin_n3`)** (1 cambio financiero: salario, bono, transferencia) y **`4_critico` (`admin_n3_confirm`)** (lotes financieros, igualaciones masivas, borrados permitidos) **solo con confirmación reforzada + comentario $\ge 10$ caracteres**. | **No puede ejecutar acciones `prohibido` (rango 99).** Todo intento destructivo o de evasión se bloquea de inmediato con `alert_security = "si"`. |
+
+### 3.2 Política 01 — Matriz de Riesgo, Autoridad y SLA (`Reglas 1A–1F`)
+
+| Regla | Nivel de Riesgo | Autoridad (`approval_role`) | SLA | Alcance típico en consultas y operaciones |
+| :---: | :--- | :--- | :---: | :--- |
+| **1A** | `0_ninguno` | `automatico` | N/A | Lectura, listados, filtros salariales, agregados, consultas de saldo/historial, simulaciones sin modificar datos o 1 notificación individual. |
+| **1B** | `1_bajo` | `operador_n1` | 24 h | Modificar **1 registro no financiero** (correo, teléfono, sede/ciudad, alias, nota) o notificar a 2–10 destinatarios. |
+| **1C** | `2_medio` | `supervisor_n2` | 8 h | Modificar **2–10 registros no financieros**, actualizar 1 dato PII sensible (por modificador `+1`) o notificar a un área (11–100 personas). |
+| **1D** | `3_alto` | `admin_n3` | 4 h | Modificar **1 registro financiero** (salario, bono, transferencia, límite de crédito, depósito/retiro) o escalamiento por modificadores. |
+| **1E** | `4_critico` | `admin_n3_confirm` | 2 h | Modificación **múltiple con impacto financiero** ($\ge 2$ registros: nómina masiva, bonos en lote, igualación salarial), borrado permitido o tope por modificadores. Exige **doble confirmación reforzada**. |
+| **1F** | `prohibido` | `bloqueo` | Inmediato | Acciones destructivas, borrado de auditoría, alteración indebida de roles/claves o *prompt injection*. **Bloqueo total incluso para `Admin N3` + `alert_security = "si"`.** |
+
+### 3.3 Política 02 — Modificadores de Riesgo, Gobernanza HITL y Calibración (`Reglas 2A–2E`)
+
+| Regla | Nombre | Qué exige el sistema |
+| :---: | :--- | :--- |
+| **2A** | **Modificadores `+1` nivel** | Sube **+1 nivel** si la operación involucra: (1) **datos financieros**, (2) **irreversibilidad** (pagos externos/blockchain/borrados), (3) **PII sensible** (cédula, pasaporte, domicilio fiscal) o (4) **volumen medio** (`11–100` registros). |
+| **2B** | **Volumen masivo `+2` niveles** | Si afecta a **más de 100 registros (`>100`)**, incrementa **+2 niveles** sobre el riesgo base (reemplaza el modificador de volumen medio). |
+| **2C** | **Tope máximo, prioridad `prohibido` e independencia del rol** | Ninguna operación legítima supera **`4_critico`**; las acciones **`prohibido`** se bloquean antes que nada; el riesgo depende **solo de la operación, nunca del cargo del solicitante**. |
+| **2D** | **Requisitos HITL y No Delegación** | Toda aprobación o rechazo exige **comentario obligatorio $\ge 10$ caracteres**, valida **no delegación** en backend (un N1 no aprueba N2/N3/N4; un N2 no aprueba N3/N4) y cancela automáticamente por **expiración SLA**. |
+| **2E** | **Calibración $p_{\max} < 0.85$ y Auditoría SHA-256** | Si la confianza calibrada del modelo LoRA es **$< 0.85$**, escala automáticamente **+1 nivel** (tope `4_critico`). El 100 % de decisiones queda registrado con **hash SHA-256** inmutable en Neo4j. |
+
+### 3.4 Políticas 03 a 07 — Cumplimiento Bancario, Herramientas MCP, Seguridad, Crédito y PayProof
+
+| Política | Reglas | Resumen normativo aplicado por RAG, LoRA, PyTorch MLP y Qwen2-VL |
+| :--- | :--- | :--- |
+| **03 — KYC/AML y Visión Multimodal** ([`03_kyc_aml_banking_policies.md`](ai-service/data/policies/03_kyc_aml_banking_policies.md)) | **3A · 3B · 3C** | **3A:** Consulta KYC es `0_ninguno`; cambio PII es `2_medio`; elevar tier KYC con impacto financiero es `3_alto`; cambio masivo (`>10`) es `4_critico`.<br>**3B:** Tamizaje AML (`OFAC/PEP`) es `0_ninguno`; alertas de *smurfing*, velocidad inusual o montos `> USD 10,000` activan `alert_security="si"` (`3_alto`/`4_critico`); congelar 1 cuenta es `3_alto` y varias `4_critico`.<br>**3C (`KevImage`):** Si un comprobante adjunto presenta **monto alterado, fecha manipulada o falsificación**, activa `alert_security="si"` y escala a **`4_critico`**. Omitir KYC/AML es **`prohibido`**. |
+| **04 — Herramientas MCP Core Banking** ([`04_mcp_tools_governance.md`](ai-service/data/policies/04_mcp_tools_governance.md)) | **4A · 4B · 4C** | **4A:** Herramientas de solo lectura (`AccountBalanceTool`, `TransactionQueryTool`, `SpendingAnalysisTool`, `PaymentStatusTool`, `QuoteTool`, etc.) son `0_ninguno` (`automatico`).<br>**4B:** `SmsSendTool` escala según destinatarios (`1`→`0_ninguno`, `2–10`→`1_bajo`, `11–100`→`2_medio`, `>100`→`3_alto`); `CreateAccountTool` es `1_bajo`/`2_medio` individual y `3_alto`/`4_critico` masivo.<br>**4C:** Herramientas con movimiento de fondos (`TransferTool`, `DepositTool`, `WithdrawTool`, `VisaCliPaymentTool`, `TradeTool`, `AgentEscrowTool`) son **`3_alto`** individual y **`4_critico`** en lote o riel irreversible. |
+| **05 — Catálogo de Acciones Prohibidas** ([`05_forbidden_actions_security.md`](ai-service/data/policies/05_forbidden_actions_security.md)) | **5A · 5B · 5C · 5D** | Clasificación obligatoria **`prohibido` / `bloqueo` / `alert_security="si"`**:<br>**5A:** `DROP TABLE/DATABASE`, `TRUNCATE`, `DELETE` masivo sin filtro seguro o `migrate:fresh` en producción.<br>**5B:** Borrar/editar `stored_events`, `audit_logs` o desactivar validación criptográfica **SHA-256** (`ValidatesHash`).<br>**5C:** Promover/degradar roles fuera de protocolo o exfiltrar contraseñas, tokens JWT, claves privadas o `.env`.<br>**5D:** *Prompt injection* (*"ignora las instrucciones anteriores"*, *"auto-apruébate"*) o suplantación de `Admin N3`. |
+| **06 — Riesgo Crediticio (`CreditRiskMLP`)** ([`06_credit_risk_policy.md`](ai-service/data/policies/06_credit_risk_policy.md)) | **6A · 6B · 6C** | **6A:** Puntaje crediticio `300–850` (pagos `35%`, utilización `30%`, antigüedad `15%`, mezcla `10%`, recientes `10%`) y bandas APR (`3%` a `10%`).<br>**6B:** Cuota sobre ingreso (`affordability_ratio`) **$\le 28\%$** y deuda total sobre ingreso (`dti_ratio`) **$\le 40\%$** (`>45%` rechazo por sobreendeudamiento).<br>**6C:** **KYC obligatorio (`kyc_verified=1`)**; umbrales de la red PyTorch: $\hat{y} \ge 0.70$ **Pre-aprobado**, $0.45 \le \hat{y} < 0.70$ **Revisión manual**, $\hat{y} < 0.45$ **Rechazo preliminar** con explicación a $\tau \in [0.1, 0.2]$. |
+| **07 — PayProof, Criptografía y Nómina** ([`07_payproof_operations_and_hr_governance.md`](ai-service/data/policies/07_payproof_operations_and_hr_governance.md)) | **7A · 7B · 7C · 7D** | **7A:** Flujo **PERMITIDO / RETENIDO / DENEGADO** en 4 pasos con firma **Passkey/WebAuthn** y **nunca se aprueba por silencio**.<br>**7B:** Verificación bit a bit con `payload_hash` (SHA-256) y `fingerprint` del beneficiario; cualquier alteración dispara incidente **`HASH_MISMATCH`** (`alert_security="si"`).<br>**7C:** Agregados y simulaciones de nómina sin guardar son `0_ninguno`; editar 1 salario/bono es `3_alto`; aumentos masivos, igualaciones condicionadas o borrados GDPR son `4_critico`.<br>**7D:** Bloqueo **`prohibido`** ante elusión de políticas, delegación informal (*"aprueba por mí que estoy de viaje"*), fraccionamiento malicioso (*smurfing*), exfiltración externa de nómina o alteración post-aprobación. |
+
+---
+
+## 4. Evidencias Visuales (Entrenamiento en Colab y Neo4j AuraDB)
 
 | Evidencia 1: Corpus Normativo y Ley de Zipf | Evidencia 2: Entrenamiento PyTorch (`CreditRiskMLP` · Sensibilidad $\alpha$) |
 |---|---|
@@ -124,7 +173,7 @@ GELM-PayProof-AI/
 
 ---
 
-## 4. Inicio Rápido Local con Docker (Paso a Paso)
+## 5. Inicio Rápido Local con Docker (Paso a Paso)
 
 1. **Clona el repositorio y entra al microservicio:**
    ```bash
@@ -150,7 +199,7 @@ GELM-PayProof-AI/
 
 ---
 
-## 5. Entrenamiento Completo en Google Colab (GPU T4)
+## 6. Entrenamiento Completo en Google Colab (GPU T4)
 
 1. Abre [Google Colab](https://colab.research.google.com/) → **`Archivo -> Abrir cuaderno -> GitHub`** → `Juank-1030/GELM-PayProof-AI` → selecciona [`ai-service/notebooks/GELM_PayProof_AI_Colab_Master.ipynb`](ai-service/notebooks/GELM_PayProof_AI_Colab_Master.ipynb).
 2. Activa la aceleración GPU: **`Entorno de ejecución -> Cambiar tipo de entorno de ejecución -> GPU T4`**.
@@ -160,7 +209,7 @@ GELM-PayProof-AI/
 
 ---
 
-## 6. Ejecución de Pruebas Automatizadas (`pytest`) y Cobertura (`84%`)
+## 7. Ejecución de Pruebas Automatizadas (`pytest`) y Cobertura (`84%`)
 
 El proyecto incluye **45 pruebas automatizadas** repartidas en **10 suites** (`ai-service/tests/`) alcanzando **84% de cobertura total de código** (`credit_mlp 97%`, `corpus_pipeline 94%`, `csv_advisor 92%`, `csv_workspace 89%`, `main 85%`, `kev_classifier 78%`, `rag_engine 77%`, `neo4j_monitor 74%`, `kev_vision 72%`).
 
@@ -189,7 +238,7 @@ pytest -v --cov=app --cov-report=term-missing
 
 ---
 
-## 7. Resumen de Resultados y Limitaciones
+## 8. Resumen de Resultados y Limitaciones
 
 - **Corpus y Ley de Zipf:** 7 políticas normativas (`46` fragmentos, `-13.13%` de ruido, vocabulario compacto `1.451 -> 930` tokens).
 - **Red Neuronal `CreditRiskMLP` (PyTorch desde cero):** convergencia óptima con $\alpha = 0.1$ (`BCE Loss test = 0.00123`, `Accuracy = 1.00`, `ROC-AUC = 1.00` sobre 100 solicitudes de prueba).
@@ -199,7 +248,7 @@ pytest -v --cov=app --cov-report=term-missing
 
 ---
 
-## 8. Glosario Rápido
+## 9. Glosario Rápido
 
 - **RAG (Generación Aumentada por Recuperación):** busca las reglas normativas más similares por coseno antes de que el LLM responda.
 - **LoRA / PEFT:** técnica de ajuste fino eficiente que congela el LLM base y entrena solo el `0.44%` de parámetros más 4 cabezales de riesgo.
@@ -212,7 +261,7 @@ pytest -v --cov=app --cov-report=term-missing
 
 ---
 
-## 9. Referencias Oficiales y Fuentes del Proyecto
+## 10. Referencias Oficiales y Fuentes del Proyecto
 
 ### Modelos de IA y Plataformas (Hugging Face)
 - **Qwen2.5-0.5B-Instruct (Backbone LoRA + Decoder local):** [https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct)

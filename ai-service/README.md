@@ -1,5 +1,7 @@
 # GELM-PayProof-AI — Microservicio de IA Generativa Híbrida y Gobernanza (`ai-service/`)
 
+> **Idioma / Language:** 🇪🇸 **Español** (`ai-service/README.md` · [`README.md`](../README.md)) · 🇺🇸 **[English (`README.en.md`)](../README.en.md)**
+
 Sistema funcional de **Inteligencia Artificial Generativa Híbrida** aplicado a la **gestión, auditoría, evaluación crediticia y asesoría estratégica sobre nóminas y operaciones bancarias**, integrando **RAG con Transformer Encoder**, **Fine-Tuning LoRA propio (`peft`)**, **Red Neuronal PyTorch desde cero (`CreditRiskMLP`)**, **LLM Generativo Decoder con control de temperatura ($\tau$)**, **Módulo Multimodal (`Qwen2-VL`)**, **SQL seguro en memoria** y **GraphRAG / Auditoría SHA-256 en Neo4j AuraDB**.
 
 ---
@@ -15,6 +17,7 @@ Sistema funcional de **Inteligencia Artificial Generativa Híbrida** aplicado a 
 7. [Resultados Cuantitativos y Evaluación del Sistema](#7-resultados-cuantitativos-y-evaluación-del-sistema)
 8. [Limitaciones Observadas y Evidencia del Sistema Real](#8-limitaciones-observadas-y-evidencia-del-sistema-real)
 9. [Glosario Técnico del Proyecto](#9-glosario-técnico-del-proyecto)
+10. [Referencias Oficiales y Fuentes del Proyecto](#10-referencias-oficiales-y-fuentes-del-proyecto)
 
 ---
 
@@ -352,3 +355,32 @@ Como parte de la evaluación rigurosa, documentamos con transparencia las limita
 | **SHA-256** | Firma criptográfica de 64 caracteres hexadecimales generada sobre cada evento auditable antes de almacenarlo en Neo4j para garantizar trazabilidad e inmutabilidad. |
 | **Softmax con Temperatura ($\tau$)** | $P(x_i)=e^{x_i/\tau}/\sum_k e^{x_k/\tau}$: valores bajos ($\tau=0.15$) concentran la probabilidad en respuestas precisas y determinísticas para banca; valores altos ($\tau=1.10$) aumentan entropía y variabilidad. |
 | **SQL Seguro en Memoria (`SELECT`)** | Sandboxing con `sqlite3` en memoria sobre el CSV activo que habilita rankings (`Top N`), salario neto y cruces `Área × Ciudad`, rechazando con error `403` cualquier instrucción de escritura o borrado. |
+
+---
+
+## 10. Referencias Oficiales y Fuentes del Proyecto
+
+### Modelos de Hugging Face
+- **Qwen/Qwen2.5-0.5B-Instruct** *(Backbone LoRA + Decoder local en CPU)*: [https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct)
+- **Qwen/Qwen2.5-1.5B-Instruct** *(Decoder para experimento de temperatura $\tau$ en Colab GPU)*: [https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct)
+- **intfloat/multilingual-e5-small** *(Transformer Encoder multilingüe para RAG)*: [https://huggingface.co/intfloat/multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small)
+- **Qwen/Qwen2-VL-2B-Instruct** *(Modelo Multimodal Visión-Lenguaje para comprobantes)*: [https://huggingface.co/Qwen/Qwen2-VL-2B-Instruct](https://huggingface.co/Qwen/Qwen2-VL-2B-Instruct)
+- **Documentación Hugging Face Transformers & PEFT:** [https://huggingface.co/docs/transformers](https://huggingface.co/docs/transformers) · [https://huggingface.co/docs/peft](https://huggingface.co/docs/peft)
+
+### Herramientas, Bases de Datos e Infraestructura
+- **PyTorch:** [https://pytorch.org/docs/stable/](https://pytorch.org/docs/stable/)
+- **Neo4j AuraDB y Driver Python:** [https://neo4j.com/cloud/platform/aura-graph-database/](https://neo4j.com/cloud/platform/aura-graph-database/) · [https://neo4j.com/docs/python-manual/current/](https://neo4j.com/docs/python-manual/current/)
+- **FastAPI & OpenAPI Swagger:** [https://fastapi.tiangolo.com/](https://fastapi.tiangolo.com/)
+- **Docker Compose:** [https://docs.docker.com/compose/](https://docs.docker.com/compose/)
+- **Google Colaboratory (GPU T4):** [https://colab.research.google.com/](https://colab.research.google.com/)
+- **SQLite3 (`sqlite3` Python):** [https://docs.python.org/3/library/sqlite3.html](https://docs.python.org/3/library/sqlite3.html)
+- **NLTK:** [https://www.nltk.org/](https://www.nltk.org/)
+- **Prototipo Core Banking Base (FinAegis Laravel):** [https://github.com/FinAegis/core-banking-prototype-laravel](https://github.com/FinAegis/core-banking-prototype-laravel)
+
+### Artículos Científicos y Fundamentos Teóricos
+- Vaswani et al. (2017). *Attention Is All You Need*: [https://arxiv.org/abs/1706.03762](https://arxiv.org/abs/1706.03762)
+- Hu et al. (2021). *LoRA: Low-Rank Adaptation of Large Language Models*: [https://arxiv.org/abs/2106.09685](https://arxiv.org/abs/2106.09685)
+- Lewis et al. (2020). *Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks*: [https://arxiv.org/abs/2005.11401](https://arxiv.org/abs/2005.11401)
+- Guo et al. (2017). *On Calibration of Modern Neural Networks* (Temperature Scaling & ECE): [https://arxiv.org/abs/1706.04599](https://arxiv.org/abs/1706.04599)
+- Wang et al. (2024). *Multilingual E5 Text Embeddings*: [https://arxiv.org/abs/2402.05672](https://arxiv.org/abs/2402.05672)
+- Zipf, G. K. (1949). *Human Behavior and the Principle of Least Effort*.

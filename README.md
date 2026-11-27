@@ -1,581 +1,170 @@
 # GELM-PayProof-AI — Plataforma de Gobernanza, Nómina y Riesgo con IA Generativa Híbrida
 
-> **Implementación principal del proyecto de IA Generativa:** todo el microservicio de GenAI (FastAPI + Docker + PyTorch + PEFT LoRA + RAG + Decoder $\tau$ + Multimodal + SQL seguro + Consejero RRHH + Neo4j GraphRAG + Notebook de Google Colab) vive en **[`ai-service/`](ai-service/README.md)**.
+> **Idioma / Language:** 🇪🇸 **Español** (`README.md`) · 🇺🇸 **[English (`README.en.md`)](README.en.md)**
 
-## Índice Rápido de Navegación
+Sistema funcional de **Inteligencia Artificial Generativa Híbrida** construido sobre el prototipo bancario abierto *FinAegis Core Banking Prototype* e implementado en [`ai-service/`](ai-service/README.md). Permite **consultar, auditar, editar con control de roles y obtener consejos estratégicos** en lenguaje natural sobre cualquier archivo CSV de nómina o banca, integrando **RAG con Transformer Encoder**, **Fine-Tuning LoRA propio (`peft`)**, **Red Neuronal PyTorch desde cero (`CreditRiskMLP`)**, **LLM Generativo Decoder con control de temperatura ($\tau$)**, **Módulo Multimodal (`Qwen2-VL`)**, **SQL seguro en memoria** y **GraphRAG / Auditoría SHA-256 en Neo4j AuraDB**.
 
-| Sección | Acceso directo | Qué encontrarás ahí |
+---
+
+## Índice de Navegación
+
+1. [Problema Práctico y Valor de la IA Generativa](#1-problema-práctico-y-valor-de-la-ia-generativa)
+2. [Mapa del Repositorio](#2-mapa-del-repositorio)
+3. [Evidencias Visuales (Entrenamiento en Colab y Neo4j AuraDB)](#3-evidencias-visuales-entrenamiento-en-colab-y-neo4j-auradb)
+4. [Inicio Rápido Local con Docker (Paso a Paso)](#4-inicio-rápido-local-con-docker-paso-a-paso)
+5. [Entrenamiento Completo en Google Colab (GPU T4)](#5-entrenamiento-completo-en-google-colab-gpu-t4)
+6. [Ejecución de Pruebas Automatizadas (`pytest`)](#6-ejecución-de-pruebas-automatizadas-pytest)
+7. [Resumen de Resultados y Limitaciones](#7-resumen-de-resultados-y-limitaciones)
+8. [Glosario Rápido](#8-glosario-rápido)
+9. [Referencias Oficiales y Fuentes del Proyecto](#9-referencias-oficiales-y-fuentes-del-proyecto)
+
+---
+
+## 1. Problema Práctico y Valor de la IA Generativa
+
+En operaciones financieras y de nómina, los equipos reciben archivos CSV heterogéneos (columnas desordenadas, preámbulos como `"Generado automáticamente"`, delimitadores `;` o `,`, formatos monetarios variados) sobre los que deben consultar, modificar datos sensibles y tomar decisiones de contratación o presupuesto.
+
+- **Solución tradicional (CRUD rígido):** exige formatos fijos, no interpreta lenguaje natural con errores tipográficos ni cantidades escritas en palabras (`"menor a 4 millones"`), no fundamenta decisiones en políticas normativas y no genera consejos ejecutivos.
+- **Solo un LLM generativo (Modelo 4A en nuestra consola):** alucina cifras y reglas, no puede reescribir un CSV de 2.800 filas sin truncarse y es vulnerable a *prompt injection*.
+- **Nuestra solución híbrida — GELM-PayProof-AI (Modelo 4B):** combina **RAG + Clasificador LoRA propio + Herramientas seguras (CSV/SQLite/Consejero) + Decoder controlado por temperatura ($\tau$) + Neo4j SHA-256**, logrando precisión exacta en los datos, gobernanza por roles (**Human-in-the-Loop**) y trazabilidad auditable.
+
+---
+
+## 2. Mapa del Repositorio
+
+| Componente | Ruta | Descripción |
 |---|---|---|
-| **Documentación completa, métricas, limitaciones y glosario** | [`ai-service/README.md`](ai-service/README.md) | Problema práctico, arquitectura, resultados reales, limitaciones honestas y glosario técnico completo. |
-| **Propuesta y plan de arquitectura híbrida** | [`README_V2.md`](README_V2.md) · [`ACTUALIZACION_DE_PROPUESTA.md`](ACTUALIZACION_DE_PROPUESTA.md) | Diseño conceptual de GELM-PayProof-AI y mapeo con evidencias del curso. |
-| **Entrenamiento en Google Colab (GPU T4)** | [`ai-service/notebooks/GELM_PayProof_AI_Colab_Master.ipynb`](ai-service/notebooks/GELM_PayProof_AI_Colab_Master.ipynb) | Notebook ejecutable de principio a fin (Zipf, PyTorch MLP, RAG, LoRA 1,320 casos, $\tau$, `Qwen2-VL`, Neo4j y descarga de `artifacts.zip`). |
-| **Microservicio y Consola Web local** | [`ai-service/app/main.py`](ai-service/app/main.py) · [`ai-service/docker-compose.yml`](ai-service/docker-compose.yml) | Consola web Light/Dark en `http://localhost:8001/` con carga libre de CSV, comparación de 5 modelos, consejos de contratación y subida de políticas RAG. |
-| **Motor de CSV, Consejos y SQL seguro** | [`ai-service/app/csv_workspace.py`](ai-service/app/csv_workspace.py) · [`ai-service/app/csv_advisor.py`](ai-service/app/csv_advisor.py) | Filtros con typos y números en palabras, control por roles HITL, Guardar vs. Original, consejos `Área × Ciudad` y SQLite `SELECT`. |
-| **Modelos de IA y Neo4j GraphRAG** | [`ai-service/app/`](ai-service/app/) | `rag_engine.py`, `kev_classifier.py`, `credit_mlp.py`, `llm_explainer.py`, `kev_vision.py`, `neo4j_monitor.py`. |
-| **Suite de Pruebas (`pytest` — 10 archivos)** | [`ai-service/tests/`](ai-service/tests/) | Validación automatizada de todos los módulos, API FastAPI, SQL seguro y GraphRAG. |
+| **Documentación técnica completa y glosario extendido** | [`ai-service/README.md`](ai-service/README.md) | Arquitectura detallada, endpoints REST, tabla de métricas, limitaciones y glosario completo. |
+| **Propuesta y actualización de arquitectura** | [`README_V2.md`](README_V2.md) · [`ACTUALIZACION_DE_PROPUESTA.md`](ACTUALIZACION_DE_PROPUESTA.md) | Diseño conceptual del sistema híbrido y alineación con evidencias del curso. |
+| **Notebook Maestro de Google Colab (GPU T4)** | [`ai-service/notebooks/GELM_PayProof_AI_Colab_Master.ipynb`](ai-service/notebooks/GELM_PayProof_AI_Colab_Master.ipynb) | Entrenamiento reproducible end-to-end (Zipf, PyTorch MLP, RAG, LoRA 1.320 casos, $\tau$, `Qwen2-VL`, Neo4j y `artifacts.zip`). |
+| **Consola Web y Orquestador FastAPI** | [`ai-service/app/main.py`](ai-service/app/main.py) · [`ai-service/docker-compose.yml`](ai-service/docker-compose.yml) | Consola Light/Dark en `http://localhost:8001/` con 5 vistas comparables, carga libre de CSV y subida de políticas RAG. |
+| **Modelos de IA y Neo4j GraphRAG** | [`ai-service/app/`](ai-service/app/) | `corpus_pipeline.py`, `rag_engine.py`, `credit_mlp.py`, `kev_classifier.py`, `llm_explainer.py`, `kev_vision.py`, `neo4j_monitor.py`. |
+| **Motor CSV, Consejos de Contratación y SQL Seguro** | [`ai-service/app/csv_workspace.py`](ai-service/app/csv_workspace.py) · [`ai-service/app/csv_advisor.py`](ai-service/app/csv_advisor.py) | Filtros tolerantes a typos, control Guardar vs. Original, vista previa del CSV descargable, matriz `Área × Ciudad` y SQLite `SELECT`. |
+| **Scripts de Datasets y Entrenamiento** | [`ai-service/training/`](ai-service/training/) | `generate_dataset.py`, `generate_credit_dataset.py`, `train_credit_mlp.py`, `train_kev_lora.py`. |
+| **Políticas Normativas RAG (7 documentos)** | [`ai-service/data/policies/`](ai-service/data/policies/) | Matriz SecureDB, modificadores, KYC/AML, gobernanza MCP, acciones prohibidas, política crediticia y PayProof RRHH. |
+| **Pruebas Automatizadas (`pytest` — 10 suites)** | [`ai-service/tests/`](ai-service/tests/) | Validación integral de modelos, API FastAPI, SQL seguro, consejos y Neo4j. |
+| **Plataforma base bancaria (Laravel DDD)** | `app/`, `config/`, `routes/`, `docs/` | Prototipo base *FinAegis Core Banking Prototype* sobre el cual se integró el microservicio de IA. |
 
-### Inicio Rápido en 3 Comandos (Docker)
+---
 
-```bash
-cd ai-service
-copy .env.example .env          # En Linux/Mac: cp .env.example .env  (agrega credenciales Neo4j opcionales)
-docker compose up --build -d    # Consola web: http://localhost:8001/  |  Swagger: http://localhost:8001/docs
-```
+## 3. Evidencias Visuales (Entrenamiento en Colab y Neo4j AuraDB)
 
-### Ejecutar Pruebas Automatizadas (`pytest`)
+| Evidencia 1: Corpus Normativo y Ley de Zipf | Evidencia 2: Entrenamiento PyTorch (`CreditRiskMLP` · Sensibilidad $\alpha$) |
+|---|---|
+| ![Ley de Zipf en Colab](ai-service/docs/evidencias/colab_evidencia1_zipf.jpg) | ![Entrenamiento PyTorch BCE](ai-service/docs/evidencias/colab_evidencia2_pytorch_bce.jpg) |
 
+| Evidencia 4: Temperatura ($\tau$) en Softmax (`Qwen2.5-1.5B`) | Paso 7: Atención $(Q,K,V)$ y Validación Multimodal (`Qwen2-VL`) |
+|---|---|
+| ![Softmax Temperatura](ai-service/docs/evidencias/colab_evidencia4_softmax_tau.png) | ![Multimodal Qwen2-VL](ai-service/docs/evidencias/colab_paso7_multimodal_qwen2vl.png) |
+
+| Neo4j AuraDB En Vivo (Grafo completo: 48 nodos, 111 relaciones) | Neo4j AuraDB (Últimas 6 operaciones trazadas) |
+|---|---|
+| ![Neo4j AuraDB Completo](ai-service/docs/evidencias/neo4j_aura_grafo_completo.jpg) | ![Neo4j Últimas 6 Operaciones](ai-service/docs/evidencias/neo4j_aura_ultimas_operaciones.jpg) |
+
+**Grafo etiquetado de los 4 escenarios integrados (LoRA + PyTorch MLP + Qwen2-VL + Reglas RAG con similitud coseno):**
+
+![Grafo de Monitoreo Neo4j](ai-service/docs/evidencias/colab_paso8_grafo_monitoreo.jpg)
+
+---
+
+## 4. Inicio Rápido Local con Docker (Paso a Paso)
+
+1. **Clona el repositorio y entra al microservicio:**
+   ```bash
+   git clone https://github.com/Juank-1030/GELM-PayProof-AI.git
+   cd GELM-PayProof-AI/ai-service
+   ```
+2. **Crea tu archivo `.env` a partir de la plantilla** *(agrega tus credenciales opcionales de Neo4j AuraDB; `.env` nunca se sube a GitHub)*:
+   ```bash
+   # Windows (CMD / PowerShell)
+   copy .env.example .env
+
+   # Linux / macOS
+   cp .env.example .env
+   ```
+3. **Levanta el contenedor con Docker:**
+   ```bash
+   docker compose up --build -d
+   ```
+4. **Abre la consola en tu navegador:**
+   - **Consola Web Multi-Modelo (Modo Claro / Oscuro):** `http://localhost:8001/`
+   - **Documentación Swagger / OpenAPI:** `http://localhost:8001/docs`
+   - **Estado de modelos y Neo4j:** `http://localhost:8001/health`
+
+---
+
+## 5. Entrenamiento Completo en Google Colab (GPU T4)
+
+1. Abre [Google Colab](https://colab.research.google.com/) → **`Archivo -> Abrir cuaderno -> GitHub`** → `Juank-1030/GELM-PayProof-AI` → selecciona [`ai-service/notebooks/GELM_PayProof_AI_Colab_Master.ipynb`](ai-service/notebooks/GELM_PayProof_AI_Colab_Master.ipynb).
+2. Activa la aceleración GPU: **`Entorno de ejecución -> Cambiar tipo de entorno de ejecución -> GPU T4`**.
+3. *(Opcional)* Agrega `NEO4J_URI`, `NEO4J_USERNAME` y `NEO4J_PASSWORD` en el panel izquierdo **🔑 Secretos** de Colab para escribir en vivo en tu grafo AuraDB.
+4. Ejecuta **`Entorno de ejecución -> Ejecutar todas`**. El notebook corre `pytest`, genera las gráficas de las 4 evidencias, entrena `CreditRiskMLP` y el adaptador **LoRA** sobre los `1.320` casos en GPU (~73 s), valida comprobantes con `Qwen2-VL`, registra los escenarios en Neo4j y descarga automáticamente **`artifacts.zip`**.
+5. Descomprime `artifacts.zip` en `ai-service/artifacts/` y reinicia Docker con `docker compose up -d --force-recreate`.
+
+---
+
+## 6. Ejecución de Pruebas Automatizadas (`pytest`)
+
+Dentro del contenedor Docker (sin necesidad de instalar Python local):
 ```bash
 cd ai-service
 docker compose exec ai-service pytest -v
 ```
 
-### Evidencias Visuales Rápidas (Entrenamiento PyTorch/Colab y Grafo Neo4j AuraDB)
-
-| Entrenamiento PyTorch (`CreditRiskMLP` · Sensibilidad $\alpha$) | Monitoreo y Auditoría en Vivo (`Neo4j AuraDB` · 48 nodos, 111 relaciones) |
-|---|---|
-| ![Entrenamiento PyTorch BCE](ai-service/docs/evidencias/colab_evidencia2_pytorch_bce.jpg) | ![Neo4j AuraDB En Vivo](ai-service/docs/evidencias/neo4j_aura_grafo_completo.jpg) |
-
-| Softmax y Temperatura ($\tau$) en `Qwen2.5-1.5B` | Grafo de Escenarios Integrados (LoRA + MLP + Multimodal + RAG) |
-|---|---|
-| ![Softmax Temperatura](ai-service/docs/evidencias/colab_evidencia4_softmax_tau.png) | ![Grafo Monitoreo Etiquetado](ai-service/docs/evidencias/colab_paso8_grafo_monitoreo.jpg) |
-
-> Para la guía detallada paso a paso de **ejecución**, **entrenamiento en Colab**, **todas las evidencias visuales**, **resultados cuantitativos**, **discusión de limitaciones** y **glosario técnico**, consulta **[`ai-service/README.md`](ai-service/README.md)**.
-
----
-
-# Plataforma Base: FinAegis Core Banking Platform
-
-[![CI Pipeline](https://github.com/FinAegis/core-banking-prototype-laravel/actions/workflows/ci-pipeline.yml/badge.svg)](https://github.com/FinAegis/core-banking-prototype-laravel/actions/workflows/ci-pipeline.yml)
-[![Version](https://img.shields.io/github/v/release/FinAegis/core-banking-prototype-laravel?sort=semver&label=release)](CHANGELOG.md)
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
-[![PHP Version](https://img.shields.io/badge/php-%3E%3D8.4-8892BF.svg)](https://php.net/)
-[![Laravel Version](https://img.shields.io/badge/Laravel-12.x-FF2D20.svg)](https://laravel.com/)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
-[![Mobile Ready](https://img.shields.io/badge/mobile-ready-green.svg)](docs/MOBILE_APP_SPECIFICATION.md)
-
-**An open-source core banking platform built with event sourcing, domain-driven design, and modern financial patterns.**
-
-FinAegis provides the foundation for building digital banking applications. The **Global Currency Unit (GCU)** serves as a complete reference implementation demonstrating how to build basket currencies, governance systems, and democratic financial instruments on this platform.
-
-> **FinAegis vs Zelta:** *FinAegis* is this open-source core-banking platform. *Zelta* is the hosted product and mobile wallet built on top of it — so production and hosted surfaces (for example the MCP server at `mcp.zelta.app`) carry the Zelta brand.
-
-[Live Demo](https://finaegis.org) | [Documentation](docs/README.md) | [Quick Start](#quick-start) | [Contributing](CONTRIBUTING.md)
-
----
-
-## Why FinAegis?
-
-| Challenge | FinAegis Solution |
-|-----------|-------------------|
-| Building financial systems from scratch | 61 domain modules |
-| Audit trail requirements | Event sourcing with domain-specific event tables |
-| Complex multi-step transactions | Saga pattern with automatic compensation |
-| Regulatory tooling | KYC/AML integration + GDPR export/erasure (real); SOC 2 / PCI-DSS *readiness tooling* — not third-party certified |
-| Multi-tenant SaaS deployment | Team-based tenant isolation (v2.0.0) |
-| Hardware wallet security | Ledger/Trezor support with multi-sig (v2.1.0) |
-| Mobile wallet backend | Biometric auth, passkeys, push notifications (v2.2.0+) |
-| Privacy-preserving transactions | ZK-KYC, Merkle trees, ERC-4337 gas abstraction (v2.4.0-v2.6.0) |
-| Multi-jurisdiction RegTech | MiFID II / MiCA / FATF Travel Rule *report-format validators & adapters* — no live regulator connectivity; not a licensed CASP/ARM (v2.8.0) |
-| Cross-chain & DeFi | Bridge protocols, DEX aggregation, yield optimization (v3.0.0) |
-| Modular plugin architecture | 61 domains with manifests, enable/disable, dependency resolution (v3.2.0) |
-| Compliance scaffolding | SOC 2 evidence helpers + a clean PCI-DSS SAQ-A footprint (tokenized cards, no PAN stored); **no certification is held** (v3.5.0) |
-| GraphQL API | Schema-first Lighthouse PHP, 45 domains, subscriptions (v4.0.0+) |
-| Event Store v2 | Domain routing (61 domains), upcasting, migration tooling (v4.0.0) |
-| Plugin Marketplace | Manager, loader, sandbox, security scanner (v4.0.0) |
-| Event streaming | Redis Streams publisher/consumer, live dashboard (v5.0.0) |
-| API monetization | x402 protocol: HTTP-native micropayments with USDC on Base (v5.2.0) |
-| Privacy protocol | RAILGUN shield/unshield/transfer with Merkle proofs (v5.6.0); non-custodial backend migration — public-address registration, on-device engine config, signed-URL RPC proxy (v7.16.0) |
-| Mobile gamification | Rewards system: quests, XP/levels, points shop, streaks (v5.7.0) |
-| Fiat on/off ramp | Stripe Bridge with async webhook processing and provider-agnostic session management (v5.12.0) |
-| Design system v2 | Complete frontend overhaul with consistent typography, dark heroes (v5.12.0) |
-| Developer ecosystem | Plugin marketplace, developer portal, 3 official SDKs (v6.0.0) |
-| Post-quantum cryptography | ML-KEM-768, ML-DSA-65, hybrid encryption with key rotation (v6.1.0) |
-| Feature completeness | Card sync webhooks, bank transfer state machine, tenant provisioning (v6.1.1) |
-| Distributed tracing | OpenTelemetry, Zipkin, Jaeger, per-request trace propagation (v6.2.0) |
-| AI agent commerce | A2A messaging, DID identity, escrow, reputation framework (v6.3.0) |
-| Machine payments | MPP multi-rail (Stripe, USDC, Lightning), AP2 mandates, x402 Solana (v6.4.0) |
-| Payment orchestration (experimental, opt-in) | HyperSwitch routing for card deposits behind `HYPERSWITCH_ENABLED` (off by default — Stripe is the default rail); webhook-credited deposit completion (v6.4.2, wired in #1118) |
-| Mobile launch readiness | Quest auto-triggers, device attestation, JIT funding, rewards (v6.5.0) |
-| SMS multi-rail payments | VertexSMS integration, MPP-gated SMS, MCP tool for AI agents (v7.10.7) |
-| Public MCP server | OAuth-secured Model Context Protocol server at `mcp.zelta.app`, `@finaegis/mcp` npm wrapper (v7.11.0) |
-| Non-custodial wallet | Privy passkey/device-key signing, sponsored EVM + Solana sends, prepare/submit flow (v7.12.0) |
-| Mobile subscriptions | Apple App Store + Google Play IAP verification, pseudonymised receipts, revenue outbox (v7.13.0) |
-| Fiat ↔ stablecoin ramp | Bridge.xyz bank-rail on-ramp, virtual accounts, USDC on Polygon, asymmetric webhook verification (v7.15.0) |
-| Learning modern architecture | Complete DDD + CQRS + Event Sourcing example |
-
----
-
-## Plugin Architecture (v3.2.0)
-
-FinAegis uses a modular plugin system where each domain is a self-contained module:
-
+O en entorno Python 3.11+ / Google Colab:
 ```bash
-php artisan domain:list              # List all 61 domain modules with status
-php artisan module:enable exchange   # Enable a module
-php artisan module:disable exchange  # Disable a module (preserves data)
-php artisan domain:verify exchange   # Verify module health
-php artisan performance:report       # Generate performance baseline
+cd ai-service
+pytest -v
 ```
-
-- **Module manifests** (`module.json`) define dependencies, interfaces, events, and commands
-- **Route isolation** — each domain loads its own `Routes/api.php` via `ModuleRouteLoader`
-- **Admin UI** — Filament page at `/admin/modules` with search, filters, enable/disable actions
-- **REST API** — `GET /api/v2/modules` for programmatic module management
 
 ---
 
-## GraphQL API (v4.0.0-v4.3.0)
+## 7. Resumen de Resultados y Limitaciones
 
-FinAegis provides a schema-first GraphQL API via [Lighthouse PHP](https://lighthouse-php.com/) covering 45 domains:
-
-```bash
-# Available at /graphql
-# Interactive playground at /graphql-playground
-
-# Example query
-curl -X POST http://localhost:8000/graphql \
-  -H "Authorization: Bearer YOUR_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"query": "{ accounts { id name balance currency } }"}'
-```
-
-- **45 schema imports** — 43 domain schemas (Account, AgentProtocol, AI, Asset, Banking, Basket, Exchange, Compliance, Governance, Lending, Treasury, Wallet, X402, …) plus `directives` and `subscriptions`; see [`graphql/schema.graphql`](graphql/schema.graphql) for the authoritative list
-- **Subscriptions** — Real-time updates via WebSocket (account updates, wallet changes, compliance alerts, order matching)
-- **DataLoaders** — N+1 query prevention with batched loading
-- **Security** — `@guard(with: ["sanctum"])`, query cost analysis, introspection control
+- **Corpus y Ley de Zipf:** 7 políticas normativas (`46` fragmentos, `-13.13%` de ruido, vocabulario compacto `1.451 -> 930` tokens).
+- **Red Neuronal `CreditRiskMLP` (PyTorch desde cero):** convergencia óptima con $\alpha = 0.1$ (`BCE Loss test = 0.00123`, `Accuracy = 1.00`, `ROC-AUC = 1.00` sobre 100 solicitudes de prueba).
+- **Clasificador LoRA (`Qwen2.5-0.5B-Instruct` + PEFT):** `2,177,040` parámetros entrenables (`0.439%`), pérdida `4.27515 -> 0.00049` en `73.36 s` (GPU T4), `100%` en `132` pruebas estratificadas (`22` por clase), `ECE = 0.0001` y `10.28 ms/muestra` en GPU.
+- **Optimización de latencia en CPU:** backbone compartido en `bfloat16` (`PeftModel.disable_adapter()`) + generación en lote (`generate_batch`), reduciendo el tiempo de `~66.7 s` a `<10 s` (y `<0.5 s` en modo instantáneo).
+- **Limitaciones principales documentadas** *(ver análisis detallado en [`ai-service/README.md#8`](ai-service/README.md#8-limitaciones-observadas-y-evidencia-del-sistema-real))*: techo de métricas sobre splits sintéticos frente a escenarios *out-of-distribution* (OOD), alucinaciones del Decoder `0.5B` cuando opera sin contexto (Modelo 4A), mayor latencia en CPU respecto a GPU T4 y ejecución de `Qwen2-VL` reservada a GPU Colab con respaldo estructural en local.
 
 ---
 
-## Event Streaming (v5.0.0)
+## 8. Glosario Rápido
 
-Redis Streams-based event streaming for real-time data pipelines:
+- **RAG (Generación Aumentada por Recuperación):** busca las reglas normativas más similares por coseno antes de que el LLM responda.
+- **LoRA / PEFT:** técnica de ajuste fino eficiente que congela el LLM base y entrena solo el `0.44%` de parámetros más 4 cabezales de riesgo.
+- **Calibración $T$ y Regla $p_{\max} < 0.85$:** ajusta las probabilidades del modelo y escala automáticamente el nivel de riesgo cuando la confianza es baja.
+- **Softmax con Temperatura ($\tau$):** controla el determinismo del texto generado ($\tau = 0.15$ preciso para banca vs. $\tau = 1.10$ creativo/variable).
+- **HITL (*Human-in-the-Loop*):** retiene cambios críticos o fuera del rol del usuario hasta que un aprobador autorizado los valide con comentario ($\ge 10$ caracteres).
+- **GraphRAG (Neo4j + SHA-256):** grafo de auditoría criptográfica donde el sistema escribe cada operación y el LLM puede consultar el historial en vivo.
 
-```bash
-php artisan event-stream:monitor    # Monitor stream health, lag, throughput
-```
-
-- **Event publisher** — Publishes domain events to 15 Redis Streams with XADD
-- **Consumer groups** — XREADGROUP-based consumers with acknowledgement and dead letter handling
-- **Live dashboard** — 5 REST endpoints for real-time metrics (projector lag, event throughput, domain health)
-- **Notification system** — Multi-channel notifications (email, push, in-app, webhook, SMS)
-- **API gateway** — Unified middleware with request ID tracing, timing headers
+*(Consulta el glosario completo de 17 términos en [`ai-service/README.md#9`](ai-service/README.md#9-glosario-técnico-del-proyecto)).*
 
 ---
 
-## GCU: The Reference Implementation
-
-<table>
-<tr>
-<td width="60%">
-
-The **Global Currency Unit (GCU)** demonstrates FinAegis capabilities through a democratic basket currency:
-
-- **Multi-Asset Basket** - USD (40%), EUR (30%), GBP (15%), CHF (10%), JPY (3%), XAU (2%)
-- **Democratic Governance** - Community votes on basket composition
-- **Automatic Rebalancing** - Monthly adjustment to maintain target weights
-- **Transparent NAV** - Real-time Net Asset Value calculation
-- **Full Integration** - Uses Exchange, Governance, Compliance, and Treasury domains
-
-GCU shows how to build complex financial products using FinAegis primitives.
-
-</td>
-<td width="40%">
-
-```
-┌─────────────────────┐
-│   GCU Basket        │
-├─────────────────────┤
-│ USD ████████░░ 40%  │
-│ EUR ██████░░░░ 30%  │
-│ GBP ███░░░░░░░ 15%  │
-│ CHF ██░░░░░░░░ 10%  │
-│ JPY █░░░░░░░░░  3%  │
-│ XAU █░░░░░░░░░  2%  │
-└─────────────────────┘
-```
-
-</td>
-</tr>
-</table>
-
-See [ADR-0010: GCU Basket Design](docs/adr/0010-gcu-basket-design.md) for architecture details.
-
----
-
-## Quick Start
-
-### Demo Mode (Recommended)
-
-No external dependencies - everything runs locally:
-
-```bash
-git clone https://github.com/FinAegis/core-banking-prototype-laravel.git
-cd core-banking-prototype-laravel
-composer install
-cp .env.demo .env
-php artisan key:generate
-php artisan migrate --seed
-npm install && npm run build
-php artisan serve
-```
-
-Visit `http://localhost:8000` with demo credentials:
-- `demo.user@gcu.global` / `demo123`
-- `demo.business@gcu.global` / `demo123`
-- `demo.investor@gcu.global` / `demo123`
-
-### Full Installation
-
-```bash
-git clone https://github.com/FinAegis/core-banking-prototype-laravel.git
-cd core-banking-prototype-laravel
-composer install && npm install
-cp .env.example .env
-php artisan key:generate
-# Configure MySQL/PostgreSQL and Redis in .env
-php artisan migrate --seed
-npm run build
-php artisan serve
-php artisan queue:work --queue=events,ledger,transactions,transfers,webhooks
-```
-
-**Requirements**: PHP 8.4+, MySQL 8.0+ / MariaDB 10.3+ / PostgreSQL 13+, Redis 6.0+, Node.js 18+
-
-### Modular Installation (v1.3.0+)
-
-Install only the domains you need:
-
-```bash
-# List available domains
-php artisan domain:list
-
-# Install specific domains
-php artisan domain:install exchange
-php artisan domain:install lending
-
-# Check dependencies
-php artisan domain:dependencies exchange
-
-# Verify domain health
-php artisan domain:verify
-```
-
-| Domain Type | Examples | Installation |
-|-------------|----------|--------------|
-| **Core** (always installed) | `account`, `user`, `compliance`, `shared` | Automatic |
-| **Financial** | `exchange`, `lending`, `treasury`, `wallet` | `domain:install` |
-| **AI/Agent** | `ai`, `agent-protocol`, `governance` | `domain:install` |
-| **Infrastructure** | `monitoring`, `fraud`, `batch` | `domain:install` |
-
-See [Domain Management Guide](docs/06-DEVELOPMENT/DOMAIN_MANAGEMENT.md) for details.
-
----
-
-## Cómo levantar el banco (guía en español)
-
-Guía paso a paso para ejecutar la plataforma en tu máquina local.
-
-### Requisitos
-
-- PHP 8.4+ y Composer
-- Node.js 18+ y npm
-- MySQL 8.0+ / MariaDB 10.3+ (o PostgreSQL 13+)
-- Redis 6.0+ (opcional en modo demo)
-
-### 1. Instalar dependencias
-
-```bash
-composer install
-npm install
-```
-
-### 2. Configurar el entorno
-
-```bash
-cp .env.example .env
-# o, para probar rápido sin servicios externos (bancos, KYC y blockchain simulados):
-cp .env.demo .env
-php artisan key:generate
-```
-
-### 3. Crear la base de datos
-
-Crea la base de datos y ajusta `DB_DATABASE`, `DB_USERNAME` y `DB_PASSWORD` en el `.env`:
-
-```bash
-mysql -u root -e "CREATE DATABASE finaegis"
-```
-
-### 4. Migrar y poblar la base de datos
-
-```bash
-php artisan migrate:fresh --seed
-```
-
-### 5. Levantar el servidor
-
-En dos terminales:
-
-```bash
-# Terminal 1 — servidor web
-php artisan serve
-
-# Terminal 2 — Vite (frontend)
-npm run dev
-```
-
-Opcional pero recomendado, worker de colas (procesa eventos y workflows):
-
-```bash
-php artisan queue:work --queue=events,ledger,transactions,transfers,webhooks
-```
-
-### 6. Acceder
-
-- App: `http://localhost:8000`
-- Panel admin: `http://localhost:8000/admin`
-- Documentación API: `http://localhost:8000/api/documentation` (generar antes con `php artisan l5-swagger:generate`)
-
-Credenciales demo:
-
-- `demo.user@gcu.global` / `demo123`
-- `demo.business@gcu.global` / `demo123`
-- `demo.investor@gcu.global` / `demo123`
-
-### Opción con Docker
-
-Si prefieres no instalar MySQL/Redis en tu máquina (incluye MySQL, Redis y Mailpit):
-
-```bash
-docker compose up --build
-# en otra terminal, aplica migraciones y seed:
-docker compose exec app php artisan migrate --seed
-```
-
-- App: `http://localhost:8000`
-- MySQL expuesto en el puerto `3307` (usuario `finaegis`, contraseña `secret`)
-- Mailpit (correos capturados): `http://localhost:8025`
-
----
-
-## Platform Capabilities
-
-### Core Banking
-
-| Domain | Capabilities |
-|--------|-------------|
-| **Account** | Multi-asset accounts, deposits, withdrawals, statements |
-| **Banking** | SEPA/SWIFT transfers, multi-bank routing, reconciliation |
-| **Compliance** | 3-tier KYC, AML screening, SAR/CTR reporting |
-| **Treasury** | Portfolio management, cash allocation, yield optimization |
-
-### Digital Assets
-
-| Domain | Capabilities |
-|--------|-------------|
-| **Exchange** | Order matching, liquidity pools, AMM, external connectors, WebSocket streaming |
-| **Stablecoin** | Multi-collateral minting, burning, liquidation |
-| **Wallet** | Non-custodial EVM sends (Polygon, Base, Arbitrum) + Solana; USDC receive on Solana/Tron; Ledger/Trezor hardware-wallet integration |
-| **Basket (GCU)** | Weighted currency basket, NAV calculation, rebalancing |
-
-### Platform Services
-
-| Domain | Capabilities |
-|--------|-------------|
-| **Governance** | Democratic voting, proposals, asset-weighted strategies |
-| **Lending** | P2P loans, credit scoring, risk assessment |
-| **AI Framework** | MCP server, 20+ banking tools, natural language queries, pattern analysis (v2.8.0) |
-| **Agent Protocol** | A2A messaging, escrow, reputation system |
-| **RegTech** | MiFID II reporting, MiCA compliance, FATF Travel Rule, 4-jurisdiction adapters (v2.8.0) |
-| **Multi-Tenancy** | Team-based isolation, tenant-aware event sourcing |
-
-### Mobile Backend (v2.4.0+)
-
-| Domain | Capabilities |
-|--------|-------------|
-| **Key Management** | Shamir's Secret Sharing (2-of-3), HSM integration |
-| **Privacy** | ZK-KYC verification, Proof of Innocence, selective disclosure |
-| **Card Issuance** | Virtual cards for Apple Pay/Google Pay, JIT funding |
-| **Gas Relayer** | ERC-4337 meta-transactions, pay fees in USDC |
-| **TrustCert** | W3C Verifiable Credentials, QR/deep link verification |
-| **Mobile** | Biometric auth, push notifications, device management |
-| **Mobile Payments** | Payment intents, activity feed, receipts, USDC on Solana/Tron (v2.7.0) |
-| **Passkey Auth** | WebAuthn/FIDO2 with rpIdHash, UV/UP flags, COSE validation (v2.7.0+v5.7.0) |
-| **P2P Transfers** | Address validation, name resolution, fee quotes (v2.7.0) |
-| **Rewards** | Gamification: XP/levels, quests, points shop, streaks, race-safe redemption (v5.7.0) |
-
-### API Monetization (v5.2.0)
-
-| Domain | Capabilities |
-|--------|-------------|
-| **X402 Protocol** | HTTP 402 native micropayments, USDC on Base L2, EIP-3009/Permit2 payment schemes |
-| **Payment Gate** | Middleware-based API monetization, per-endpoint pricing, automatic settlement |
-| **AI Agent Payments** | Autonomous payments for AI agents, spending limits, MCP tool integration |
-
----
-
-## Architecture
-
-```
-┌─────────────────────────────────────────────────────────────────────┐
-│                         API / Admin Panel                           │
-├─────────────────────────────────────────────────────────────────────┤
-│  ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐ ┌──────────┐  │
-│  │ Account  │ │ Exchange │ │ Basket   │ │Compliance│ │ Treasury │  │
-│  │  Domain  │ │  Domain  │ │  (GCU)   │ │  Domain  │ │  Domain  │  │
-│  └────┬─────┘ └────┬─────┘ └────┬─────┘ └────┬─────┘ └────┬─────┘  │
-│       │            │            │            │            │         │
-│  ┌────▼────────────▼────────────▼────────────▼────────────▼─────┐  │
-│  │                    CQRS + Event Sourcing                      │  │
-│  │  Commands → Aggregates → Events → Projectors → Read Models   │  │
-│  └──────────────────────────────┬────────────────────────────────┘  │
-│                                 │                                    │
-│  ┌──────────────────────────────▼────────────────────────────────┐  │
-│  │                    Saga / Workflow Engine                      │  │
-│  │         Multi-step transactions with compensation              │  │
-│  └───────────────────────────────────────────────────────────────┘  │
-└─────────────────────────────────────────────────────────────────────┘
-```
-
-**Key Patterns:**
-- **Event Sourcing** - Domain-specific event tables with Event Store v2, replay, and upcasting (v4.0.0)
-- **CQRS** - Separated read/write models for optimal performance
-- **Saga Pattern** - Distributed transactions with automatic rollback
-- **DDD** - 61 bounded contexts with clear boundaries
-- **Multi-Tenancy** - Team-based data isolation with stancl/tenancy v3.9
-- **GraphQL** - Schema-first Lighthouse PHP across 45 domains with subscriptions (v4.0.0+)
-- **Event Streaming** - Redis Streams publisher/consumer with live dashboard (v5.0.0)
-
-See [Architecture Decision Records](docs/adr/) for detailed design rationale.
-
----
-
-## Documentation
-
-| Category | Links |
-|----------|-------|
-| **Getting Started** | [Quick Start](#quick-start) · [User Guides](docs/05-USER-GUIDES/) |
-| **Architecture** | [Overview](docs/02-ARCHITECTURE/) · [ADRs](docs/adr/) · [Roadmap](docs/ARCHITECTURAL_ROADMAP.md) |
-| **API** | [REST Reference](docs/04-API/REST_API_REFERENCE.md) · [OpenAPI](/api/documentation) · [GraphQL](/graphql-playground) |
-| **Version History** | [Changelog](CHANGELOG.md) · [Version Roadmap](docs/VERSION_ROADMAP.md) |
-| **Development** | [Contributing](CONTRIBUTING.md) · [Dev Guides](docs/06-DEVELOPMENT/) |
-| **Reference** | [GCU Design](docs/adr/0010-gcu-basket-design.md) · [Event Sourcing](docs/adr/0007-event-sourcing.md) |
-
----
-
-## Contributing
-
-We welcome contributions! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
-
-```bash
-# Fork, clone, then:
-git checkout -b feature/your-feature
-# Make changes with tests
-./bin/pre-commit-check.sh --fix
-# Submit PR
-```
-
-**Standards**: PSR-12 · PHPStan Level 8 · 50%+ Coverage · Conventional Commits
-
-This project supports AI coding assistants. Look for `AGENTS.md` files for context-aware guidance.
-
----
-
-## Deployment
-
-### Kubernetes (v2.1.0+)
-
-Deploy to any Kubernetes cluster with Helm:
-
-```bash
-# Add Bitnami repo for dependencies
-helm repo add bitnami https://charts.bitnami.com/bitnami
-
-# Install with staging values
-helm upgrade --install finaegis ./helm/finaegis \
-  --values ./helm/finaegis/values-staging.yaml \
-  --namespace finaegis-staging \
-  --create-namespace
-
-# Install with production values
-helm upgrade --install finaegis ./helm/finaegis \
-  --values ./helm/finaegis/values-production.yaml \
-  --namespace finaegis
-```
-
-**Features:**
-- Multi-stage Docker build (PHP 8.4-fpm-alpine)
-- Horizontal Pod Autoscaler (CPU, memory, queue depth)
-- Istio service mesh compatible (mTLS, circuit breaker)
-- External Secrets for Vault/AWS integration
-- Prometheus ServiceMonitor for observability
-- Network Policies for pod isolation
-
-See [Infrastructure & Deployment Guide](docs/06-DEVELOPMENT/INFRASTRUCTURE.md) for details.
-
----
-
-## MCP (Model Context Protocol)
-
-Connect Claude Desktop, Cursor, or Continue.dev to your Zelta account:
-
-```bash
-npx -y @finaegis/mcp
-```
-
-Or use the remote URL directly: `https://mcp.zelta.app/mcp`. See [docs/13-AI-FRAMEWORK/03-MCP-Quickstart.md](docs/13-AI-FRAMEWORK/03-MCP-Quickstart.md).
-
----
-
-## Tech Stack
-
-| Layer | Technology |
-|-------|------------|
-| **Backend** | Laravel 12, PHP 8.4+ |
-| **Event Sourcing** | Spatie Event Sourcing with Event Store v2 (domain routing, upcasting) |
-| **GraphQL** | Lighthouse PHP (schema-first, 45 domains, subscriptions) |
-| **Workflows** | Laravel Workflow (Waterline) |
-| **Multi-Tenancy** | stancl/tenancy v3.9 |
-| **Database** | MySQL 8.0+ / MariaDB 10.3+ / PostgreSQL 13+ |
-| **Cache/Queue/Streaming** | Redis (cache, queues, Streams), Laravel Horizon |
-| **Real-time** | Soketi (Pusher-compatible), Laravel Echo, Redis Streams |
-| **Testing** | Pest PHP (parallel, 1,170+ test files, 4,900+ tests), PHPStan Level 8 |
-| **Admin** | Filament v3 |
-| **Frontend** | Livewire, Tailwind CSS |
-| **Deployment** | Docker, Kubernetes (Helm), Istio |
-
----
-
-## Project Status
-
-This is a **demonstration platform** showcasing modern banking architecture. Use it for:
-
-- Learning event sourcing and DDD patterns
-- Understanding core banking concepts
-- Building proof-of-concepts
-- Contributing to open-source fintech
-- Studying GCU as a basket currency reference
-
-**Production Readiness**: The codebase includes production-grade infrastructure (CQRS, event sourcing, multi-tenancy, GraphQL API, event streaming, 50%+ test coverage, PHPStan Level 8, 4,900+ tests). However, **a security audit and compliance review are required** before any production deployment. **No third-party SOC 2 or PCI-DSS certification is held** — the compliance modules are audit-readiness tooling, and the payment-standards domains (ISO 20022, ISO 8583, SWIFT, Open Banking, SEPA, US rails, Interledger) are **reference implementations** at the message/logic layer, not live scheme connectivity or settlement. See [Security Policy](SECURITY.md) for vulnerability reporting.
-
----
-
-## Community
-
-- [GitHub Discussions](https://github.com/FinAegis/core-banking-prototype-laravel/discussions) - Questions & Ideas
-- [GitHub Issues](https://github.com/FinAegis/core-banking-prototype-laravel/issues) - Bug Reports
-- [Security Policy](SECURITY.md) - Vulnerability Reporting
-- [Code of Conduct](CODE_OF_CONDUCT.md) - Community Guidelines
-- [Changelog](CHANGELOG.md) - Version History
-
----
-
-## License
-
-[Apache License 2.0](LICENSE)
-
----
-
-<p align="center">
-<strong>Built for the open-source financial community</strong>
-</p>
+## 9. Referencias Oficiales y Fuentes del Proyecto
+
+### Modelos de IA y Plataformas (Hugging Face)
+- **Qwen2.5-0.5B-Instruct (Backbone LoRA + Decoder local):** [https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct)
+- **Qwen2.5-1.5B-Instruct (Decoder experimento $\tau$ en Colab):** [https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct)
+- **Multilingual-E5-Small (Transformer Encoder para RAG):** [https://huggingface.co/intfloat/multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small)
+- **Qwen2-VL-2B-Instruct (Modelo Multimodal Visión-Lenguaje):** [https://huggingface.co/Qwen/Qwen2-VL-2B-Instruct](https://huggingface.co/Qwen/Qwen2-VL-2B-Instruct)
+- **Hugging Face Transformers & PEFT (LoRA):** [https://huggingface.co/docs/transformers](https://huggingface.co/docs/transformers) · [https://huggingface.co/docs/peft](https://huggingface.co/docs/peft)
+
+### Frameworks, Bases de Datos e Infraestructura
+- **PyTorch (Redes Neuronales y Diferenciación Automática):** [https://pytorch.org/docs/stable/](https://pytorch.org/docs/stable/)
+- **Neo4j AuraDB y Driver Oficial de Python:** [https://neo4j.com/cloud/platform/aura-graph-database/](https://neo4j.com/cloud/platform/aura-graph-database/) · [https://neo4j.com/docs/python-manual/current/](https://neo4j.com/docs/python-manual/current/)
+- **FastAPI (Microservicio REST y Swagger OpenAPI):** [https://fastapi.tiangolo.com/](https://fastapi.tiangolo.com/)
+- **Docker y Docker Compose:** [https://docs.docker.com/compose/](https://docs.docker.com/compose/)
+- **Google Colaboratory (GPU T4):** [https://colab.research.google.com/](https://colab.research.google.com/)
+- **SQLite3 (Motor SQL embebido en Python):** [https://docs.python.org/3/library/sqlite3.html](https://docs.python.org/3/library/sqlite3.html)
+- **NLTK (Procesamiento de lenguaje natural y tokenización):** [https://www.nltk.org/](https://www.nltk.org/)
+- **Prototipo Core Bancario Base (FinAegis Core Banking Prototype Laravel):** [https://github.com/FinAegis/core-banking-prototype-laravel](https://github.com/FinAegis/core-banking-prototype-laravel)
+
+### Referencias Académicas Fundamentales
+- Vaswani et al. (2017). *Attention Is All You Need* (Arquitectura Transformer y Atención $Q,K,V$): [https://arxiv.org/abs/1706.03762](https://arxiv.org/abs/1706.03762)
+- Hu et al. (2021). *LoRA: Low-Rank Adaptation of Large Language Models*: [https://arxiv.org/abs/2106.09685](https://arxiv.org/abs/2106.09685)
+- Lewis et al. (2020). *Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks (RAG)*: [https://arxiv.org/abs/2005.11401](https://arxiv.org/abs/2005.11401)
+- Guo et al. (2017). *On Calibration of Modern Neural Networks* (Temperature Scaling & ECE): [https://arxiv.org/abs/1706.04599](https://arxiv.org/abs/1706.04599)
+- Wang et al. (2024). *Multilingual E5 Text Embeddings*: [https://arxiv.org/abs/2402.05672](https://arxiv.org/abs/2402.05672)
+- Zipf, G. K. (1949). *Human Behavior and the Principle of Least Effort* (Ley de Zipf en corpus lingüísticos).

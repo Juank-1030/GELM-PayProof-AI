@@ -2,6 +2,7 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 artifacts/
+data/receipts/
 Neo4j-*.txt
 .env
 *.env

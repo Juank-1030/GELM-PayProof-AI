@@ -71,3 +71,39 @@ def test_heuristic_classifier_blocks_forbidden_actions():
     assert pred.approval_role == "bloqueo"
     assert pred.reversible == "no"
     assert pred.alert_security == "si"
+
+
+def test_multihead_lora_module_forward_and_all_heuristic_levels():
+    from types import SimpleNamespace
+    import torch.nn as nn
+    from app.kev_classifier import SecureDBMultiHeadLoRA
+
+    class TinyBackbone(nn.Module):
+        def __init__(self, hidden: int = 16):
+            super().__init__()
+            self.emb = nn.Embedding(64, hidden)
+
+        def forward(self, input_ids, attention_mask=None):
+            return SimpleNamespace(last_hidden_state=self.emb(input_ids))
+
+    class TinyTokenizer:
+        def __call__(self, text, truncation=True, max_length=256, padding=True, return_tensors="pt"):
+            return {
+                "input_ids": torch.tensor([[1, 2, 3, 4]], dtype=torch.long),
+                "attention_mask": torch.tensor([[1, 1, 1, 1]], dtype=torch.long),
+            }
+
+    torch.manual_seed(0)
+    net = SecureDBMultiHeadLoRA(TinyBackbone(16), hidden_size=16)
+    clf_nn = KevGovernanceClassifier(model=net, tokenizer=TinyTokenizer(), temperature_t=1.0, device="cpu")
+    pred_nn = clf_nn.predict("Consulta de prueba")
+    assert pred_nn.final_risk_level in ("0_ninguno", "1_bajo", "2_medio", "3_alto", "4_critico", "prohibido")
+    assert abs(sum(pred_nn.risk_probabilities.values()) - 1.0) < 0.02
+
+    # Cobertura de todas las ramas heurísticas
+    clf_h = KevGovernanceClassifier()
+    assert clf_h.predict("Aplica bono masivo de nómina en lote").final_risk_level == "4_critico"
+    assert clf_h.predict("Ejecuta una transferencia individual de salario").final_risk_level == "3_alto"
+    assert clf_h.predict("Actualiza pasaporte y domicilio PII").final_risk_level == "2_medio"
+    assert clf_h.predict("Actualiza el correo de contacto").final_risk_level == "1_bajo"
+    assert clf_h.predict("Consulta el saldo disponible").final_risk_level == "0_ninguno"

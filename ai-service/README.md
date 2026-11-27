@@ -213,17 +213,27 @@ El proyecto incluye **10 archivos de pruebas unitarias e integración** en `ai-s
 | `tests/test_csv_advisor.py` | Diagnóstico Área × Ciudad, consejos de contratación, duplicados, SQL seguro (`SELECT` permitido, `DROP`/`DELETE` bloqueados con `PermissionError`) y GraphRAG Neo4j. |
 | `tests/test_api_main.py` | Pruebas de integración HTTP (`TestClient`) de `/`, `/health`, `/v1/analyze-operation`, `/v1/credit/predict` y `/v1/credit/predict-csv`. |
 
-### Cómo correr todas las pruebas
+### Cómo correr todas las pruebas (con reporte de cobertura)
 **Opción A — Dentro del contenedor Docker (sin instalar Python en tu PC):**
 ```bash
-docker compose exec ai-service pytest -v
+cd ai-service
+docker compose up -d
+docker compose exec ai-service pytest -v --cov=app --cov-report=term-missing
 ```
+*(Si usas un contenedor anterior a la incorporación de `pytest-cov`, ejecuta una sola vez `docker compose exec ai-service pip install -q pytest-cov`).*
 
 **Opción B — En Google Colab o entorno Python local:**
 ```bash
 cd ai-service
-pytest -v
+pip install -q -r requirements.txt
+pytest -v --cov=app --cov-report=term-missing
 ```
+
+### Evidencia verificada de pruebas y cobertura (`45 passed · 84% cobertura total`)
+
+| Suites ejecutadas (`45 passed`, parte 1) | Resumen final y tabla de cobertura por módulo (`84%`) |
+|---|---|
+| ![Pytest 45 Passed Parte 1](docs/evidencias/pytest_45_passed_parte1.jpg) | ![Pytest Cobertura 84%](docs/evidencias/pytest_45_passed_cobertura_84.jpg) |
 
 ---
 

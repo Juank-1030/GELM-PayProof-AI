@@ -160,19 +160,32 @@ GELM-PayProof-AI/
 
 ---
 
-## 6. Ejecución de Pruebas Automatizadas (`pytest`)
+## 6. Ejecución de Pruebas Automatizadas (`pytest`) y Cobertura (`84%`)
 
-Dentro del contenedor Docker (sin necesidad de instalar Python local):
+El proyecto incluye **45 pruebas automatizadas** repartidas en **10 suites** (`ai-service/tests/`) alcanzando **84% de cobertura total de código** (`credit_mlp 97%`, `corpus_pipeline 94%`, `csv_advisor 92%`, `csv_workspace 89%`, `main 85%`, `kev_classifier 78%`, `rag_engine 77%`, `neo4j_monitor 74%`, `kev_vision 72%`).
+
+### Cómo ejecutar las pruebas con reporte de cobertura
+
+**Opción A — Dentro de Docker (recomendada, sin instalar Python en tu PC):**
 ```bash
 cd ai-service
-docker compose exec ai-service pytest -v
+docker compose up -d
+docker compose exec ai-service pytest -v --cov=app --cov-report=term-missing
 ```
+*(Si usas un contenedor construido antes de agregar `pytest-cov`, ejecuta una sola vez `docker compose exec ai-service pip install -q pytest-cov`).*
 
-O en entorno Python 3.11+ / Google Colab:
+**Opción B — En Python 3.11+ local o Google Colab:**
 ```bash
 cd ai-service
-pytest -v
+pip install -q -r requirements.txt
+pytest -v --cov=app --cov-report=term-missing
 ```
+
+### Evidencia Real de Ejecución (`45 passed · 84% cobertura`)
+
+| Ejecución de Tests (`45 passed`, parte 1) | Resultado Final y Tabla de Cobertura (`84% TOTAL`) |
+|---|---|
+| ![Pytest 45 Passed Parte 1](ai-service/docs/evidencias/pytest_45_passed_parte1.jpg) | ![Pytest Cobertura 84%](ai-service/docs/evidencias/pytest_45_passed_cobertura_84.jpg) |
 
 ---
 

@@ -18,9 +18,11 @@ services:
       - NEO4J_USERNAME=${NEO4J_USERNAME:-}
       - NEO4J_PASSWORD=${NEO4J_PASSWORD:-}
     volumes:
-      # Monta el código y los datos en vivo (permite actualizar sin reconstruir la imagen)
+      # Monta el código, datos, entrenamiento y tests en vivo (permite actualizar sin reconstruir la imagen)
       - ./app:/app/app
       - ./data:/app/data
+      - ./training:/app/training
+      - ./tests:/app/tests
       # Monta aquí tus modelos entrenados en Colab (kev_lora_securedb/ y credit_mlp.pt)
       - ./artifacts:/app/artifacts
       # Caché persistente de modelos Hugging Face para no descargarlos en cada reinicio

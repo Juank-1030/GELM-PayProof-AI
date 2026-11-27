@@ -317,3 +317,52 @@ def test_stateless_edit_download_preview_and_second_surname_disambiguation():
     committed = ws.commit_ephemeral()
     assert committed["modified_rows_total"] == 1
     assert ws.rows[1]["SEDE"] == "Bogotá"
+
+
+def test_spanish_number_words_money_parsing_and_row_deletion_rollback():
+    from pathlib import Path
+    from app.csv_workspace import format_money, normalize_spanish_numbers, parse_money
+
+    # 1. Números en palabras y magnitudes en español
+    assert "4000000" in normalize_spanish_numbers("salario menor a cuatro millones")
+    assert "4500000" in normalize_spanish_numbers("hasta cuatro millones y medio")
+    assert "4500000" in normalize_spanish_numbers("4 millones 500 mil")
+    assert "500000" in normalize_spanish_numbers("quinientos mil")
+    assert "3500" in normalize_spanish_numbers("menos de 3.5k")
+
+    # 2. Formatos monetarios colombianos, americanos y europeos
+    assert parse_money("$ 5.850.000") == 5850000.0
+    assert parse_money("$5,850.50") == 5850.5
+    assert parse_money("4.200,50") == 4200.5
+    assert parse_money("N/A") is None
+    assert format_money(6100000.0, "$ 5.850.000") == "$ 6.100.000"
+
+    # 3. Eliminación de registro -> Nivel 4 Crítico retenido -> aprobado N3 -> rollback a original
+    demo_path = Path(__file__).resolve().parent.parent / "data" / "empleados_demo.csv"
+    ws = DynamicCSVWorkspace()
+    ws.load_csv(demo_path.read_text(encoding="utf-8"), filename="empleados_demo.csv")
+    initial_n = len(ws.rows)
+
+    del_req = ws.evaluate_and_execute(
+        "Elimina el registro del empleado EMP-004",
+        user_id="operador_01",
+        user_role="Operador N1",
+        comment="Solicitud de baja operativa",
+    )
+    assert del_req["status"] == "PENDIENTE_APROBACION_HITL"
+    assert del_req["deterministic_risk"] == "4_critico"
+    assert len(ws.rows) == initial_n
+
+    approved = ws.approve_pending(
+        change_id=del_req["pending_change_id"],
+        approver_id="admin_01",
+        approver_role="Administrador N3",
+        comment="Baja definitiva autorizada por RRHH y Direccion",
+        confirm_critical=True,
+    )
+    assert approved["status"] == "APROBADO_Y_APLICADO"
+    assert len(ws.rows) == initial_n - 1
+
+    # Rollback completo al original restaura los 15 registros
+    ws.switch_version("original")
+    assert len(ws.rows) == initial_n

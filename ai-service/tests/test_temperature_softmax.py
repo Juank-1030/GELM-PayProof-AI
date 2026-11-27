@@ -41,3 +41,39 @@ def test_explainer_compare_temperatures_mock_backend():
     assert comp["low_temperature"].temperature == 0.15
     assert comp["high_temperature"].temperature == 1.10
     assert comp["low_temperature"].response_text != comp["high_temperature"].response_text
+
+
+def test_explainer_generate_batch_and_advisory_prompt():
+    explainer = BankingLLMExplainer(backend="mock")
+    batch = explainer.generate_batch(
+        [
+            ("Consulta 4A", "Sin RAG", "Sin riesgo"),
+            ("Consejos RRHH", "[Regla 7C]", "DIAGNÓSTICO Y CONSEJOS: contratar en Ventas Bogotá"),
+        ],
+        temperature=0.15,
+    )
+    assert len(batch) == 2
+    assert "Consulta 4A" in batch[0].response_text
+    assert "DIAGNÓSTICO Y CONSEJOS" in batch[1].response_text
+
+    adv_prompt = explainer.build_user_prompt("¿Dónde contratar?", "[Regla 7C]", "DIAGNÓSTICO Y CONSEJOS: ...")
+    assert "asesor estratégico" in adv_prompt.lower()
+    neo_prompt = explainer.build_user_prompt("Auditoría Neo4j", "[Regla 5B]", "CONSULTA GRAPHRAG EN NEO4J: ...")
+    assert "grafo neo4j" in neo_prompt.lower()
+
+
+def test_temperature_plot_and_validation_errors(tmp_path):
+    from app.llm_explainer import plot_temperature_softmax_comparison
+
+    out_png = plot_temperature_softmax_comparison(
+        logits=[4.0, 3.0, 2.0, 1.0],
+        token_labels=["28%", "40%", "30%", "50%"],
+        output_path=tmp_path / "softmax_tau.png",
+    )
+    assert out_png.exists() and out_png.stat().st_size > 1000
+
+    explainer = BankingLLMExplainer(backend="mock")
+    with pytest.raises(ValueError):
+        explainer.generate("q", "r", "d", temperature=0.0)
+    with pytest.raises(ValueError):
+        BankingLLMExplainer(backend="unsupported")  # type: ignore[arg-type]

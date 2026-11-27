@@ -298,12 +298,8 @@ class DynamicCSVWorkspace:
         if not reader.fieldnames:
             raise ValueError("No se detectaron encabezados en el CSV.")
 
-        self.filename = filename
-        self.preamble_title = preamble
-        self.delimiter = delimiter
-        self.columns = [c.strip() for c in reader.fieldnames if c is not None and c.strip()]
-        self.column_map = detect_column_mapping(self.columns)
-        self.rows = []
+        new_columns = [c.strip() for c in reader.fieldnames if c is not None and c.strip()]
+        new_rows: list[dict[str, str]] = []
 
         for raw_row in reader:
             cleaned = {
@@ -312,11 +308,18 @@ class DynamicCSVWorkspace:
                 if k is not None and k.strip()
             }
             if any(cleaned.values()):
-                self.rows.append(cleaned)
+                new_rows.append(cleaned)
 
-        if not self.rows:
+        if not new_rows:
             raise ValueError("El CSV no tiene filas de datos.")
 
+        # Commit atómico: solo actualiza el estado si el nuevo CSV es 100% válido
+        self.filename = filename
+        self.preamble_title = preamble
+        self.delimiter = delimiter
+        self.columns = new_columns
+        self.column_map = detect_column_mapping(new_columns)
+        self.rows = new_rows
         self.original_rows = [dict(r) for r in self.rows]
         self.previous_rows = None
         self.last_ephemeral_rows = None
@@ -924,7 +927,7 @@ class DynamicCSVWorkspace:
         # Soporte especial: "iguala al minimo X los salarios inferiores" (Caso 171)
         norm_num_act = normalize_spanish_numbers(action)
         floor_only = re.search(r"iguala\w*\s+(?:al\s+minimo\s+|a\s+)?\$?\s*(\d{1,3}(?:[\.,]\d{3})+|\d+(?:[\.,]\d+)?)", norm_num_act)
-        if is_edit and floor_only and not re.search(r"(?:menos\s+de|menor|inferior|<=|<)", norm_act):
+        if is_edit and floor_only and not re.search(r"(?:menos\s+de|menor\s+(?:a|que)|inferior\s+a|<=|<)\s*\$?\s*\d", norm_num_act):
             floor_val = parse_money(floor_only.group(1))
             sal_col = self.column_map.get("salary")
             if floor_val is not None and sal_col:

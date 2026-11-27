@@ -108,3 +108,30 @@ def test_neo4j_graphrag_audit_insights_mirror():
     assert insights["top_users"][0]["alertas_bloqueos"] == 1
     assert insights["top_rules"][0]["regla"] == "Regla 5A"
     assert "CONSULTA GRAPHRAG EN NEO4J" in insights["llm_context"]
+
+
+def test_advisor_scoped_filter_year_sql_and_multistatement_sql_blocked():
+    ws = DynamicCSVWorkspace()
+    ws.load_csv(SAMPLE_MULTI_CITY_CSV, filename="nomina_multi.csv")
+
+    # Diagnóstico enfocado en un área y ciudad específicas
+    scoped = compute_csv_diagnostics(ws, area_filter="Ventas", city_filter="Bogotá")
+    assert len(scoped["area_city_matrix"]) == 1
+    assert scoped["area_city_matrix"][0]["ÁREA"] == "Ventas"
+    assert scoped["area_city_matrix"][0]["SEDE"] == "Bogotá"
+
+    # Filtro SQL por año de ingreso (después de 2022)
+    yr_res = ws.evaluate_and_execute(
+        "Muéstrame los empleados que ingresaron después de 2022 ordenados por salario neto",
+        user_id="analista_04",
+        user_role="Operador N1",
+    )
+    assert yr_res["status"] == "EJECUTADO_SQL_SEGURO"
+    assert yr_res["affected_count"] >= 3
+    assert all(r["F_INGRESO"] >= "2022-01-01" for r in yr_res["matched_rows"])
+
+    # Inyección SQL multi-sentencia bloqueada
+    with pytest.raises(PermissionError):
+        run_safe_sql_query(ws, "SELECT * FROM empleados; DROP TABLE empleados")
+    with pytest.raises(PermissionError):
+        run_safe_sql_query(ws, "UPDATE empleados SET SEDE = 'Cali'")

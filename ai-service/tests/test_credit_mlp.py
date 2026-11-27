@@ -78,3 +78,17 @@ def test_single_backward_step_updates_weights():
             p -= 0.05 * p.grad
 
     assert not torch.allclose(w_before, model.fc1.weight)
+
+
+def test_credit_mlp_checkpoint_roundtrip(tmp_path):
+    from app.credit_mlp import load_checkpoint, save_checkpoint
+
+    torch.manual_seed(11)
+    model = CreditRiskMLP()
+    ckpt = tmp_path / "credit_test_ckpt.pt"
+    save_checkpoint(model, ckpt)
+    reloaded = load_checkpoint(ckpt)
+
+    x = torch.rand(5, INPUT_DIM)
+    with torch.no_grad():
+        assert torch.allclose(model(x), reloaded(x), atol=1e-6)

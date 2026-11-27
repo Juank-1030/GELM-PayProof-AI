@@ -54,3 +54,12 @@ def test_zipf_table_monotonic_ranks():
     assert [r["rank"] for r in rows] == [1, 2, 3]
     assert rows[0]["token"] == "banco"
     assert rows[0]["frequency"] == 3
+
+
+def test_corpus_pipeline_save_report_and_zipf_plot(tmp_path):
+    pipeline = BankingCorpusPipeline(POLICIES_DIR, window_size_k=90, overlap=15)
+    pipeline.run()
+    rep = pipeline.save_report(tmp_path / "corpus_stats.json")
+    img = pipeline.plot_zipf_curve(tmp_path / "zipf.png")
+    assert rep.exists() and rep.stat().st_size > 100
+    assert img.exists() and img.stat().st_size > 1000

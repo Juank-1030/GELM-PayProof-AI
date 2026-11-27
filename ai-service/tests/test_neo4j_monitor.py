@@ -75,3 +75,6 @@ def test_monitor_logs_events_exports_cypher_and_summarizes(tmp_path: Path):
     assert "MERGE (op:Operacion {id: 'OP-100'})" in cypher_text
     assert "SUSTENTADA_EN" in cypher_text
     assert "Regla 5B" in cypher_text
+
+    img_path = monitor.plot_monitoring_graph(tmp_path / "neo4j_graph.png")
+    assert img_path.exists() and img_path.stat().st_size > 1000

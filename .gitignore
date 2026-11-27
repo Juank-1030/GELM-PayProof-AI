@@ -1,0 +1,23 @@
+# Python & Pytest
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Secretos y entorno (NUNCA subir a GitHub)
+.env
+*.env
+.env.*
+!ai-service/.env.example
+Neo4j-*.txt
+
+# Artefactos pesados generados en Colab (se descargan en artifacts.zip)
+ai-service/artifacts/
+
+# IDE / Sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

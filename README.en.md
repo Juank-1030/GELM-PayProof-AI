@@ -9,7 +9,7 @@ A production-style **Hybrid Generative AI** platform built on top of the open-so
 ## Table of Contents
 
 1. [Practical Problem & Why Generative AI](#1-practical-problem--why-generative-ai)
-2. [Repository Map](#2-repository-map)
+2. [Project Scaffolding & Directory Structure](#2-project-scaffolding--directory-structure)
 3. [Visual Evidence (Google Colab Training & Live Neo4j AuraDB)](#3-visual-evidence-google-colab-training--live-neo4j-auradb)
 4. [Step-by-Step Local Execution with Docker](#4-step-by-step-local-execution-with-docker)
 5. [Step-by-Step Training in Google Colab (T4 GPU)](#5-step-by-step-training-in-google-colab-t4-gpu)
@@ -30,7 +30,68 @@ In real-world banking and payroll operations, analysts constantly work with hete
 
 ---
 
-## 2. Repository Map
+## 2. Project Scaffolding & Directory Structure
+
+```text
+GELM-PayProof-AI/
+├── README.md                                  # Main documentation in Spanish (index, evidences, glossary & references)
+├── README.en.md                               # Full English documentation mirror
+├── README_V2.md                               # Hybrid architecture technical proposal
+├── ACTUALIZACION_DE_PROPUESTA.md              # Execution plan and course evidence mapping
+├── LICENSE                                    # Apache-2.0 License
+├── .gitignore                                 # Protects secrets (.env, Neo4j-*.txt) and heavy weights
+└── ai-service/                                # Self-contained Hybrid Generative AI microservice
+    ├── README.md                              # Deep technical guide, REST API, metrics, limitations & glossary
+    ├── Dockerfile                             # Reproducible Python 3.11 + PyTorch + Transformers v5 image
+    ├── docker-compose.yml                     # Local orchestration with live volumes & persistent HF cache
+    ├── requirements.txt                       # Pinned Python dependencies
+    ├── pytest.ini                             # Pytest configuration
+    ├── .env.example                           # Environment variables template (no secrets)
+    ├── .dockerignore                          # Docker build exclusions
+    ├── .gitignore                             # Local ignore rules (artifacts/, .env)
+    ├── app/                                   # FastAPI microservice (10 decoupled modules)
+    │   ├── __init__.py
+    │   ├── main.py                            # REST orchestrator, Light/Dark web UI & shared-backbone RAM cache
+    │   ├── corpus_pipeline.py                 # Regex/NLTK cleaning, |V| vocabulary, K-windowing & Zipf's Law
+    │   ├── rag_engine.py                      # multilingual-e5-small Encoder, (N,K,L) tensors & cosine similarity
+    │   ├── credit_mlp.py                      # From-scratch PyTorch nn.Module (12->32->16->1, Sigmoid, Rule 6C)
+    │   ├── kev_classifier.py                  # SecureDBMultiHeadLoRA + T calibration + p<0.85 escalation rule
+    │   ├── llm_explainer.py                   # Qwen2.5 Decoder (Softmax tau), Advisor mode & generate_batch
+    │   ├── kev_vision.py                      # Scaled Dot-Product Attention (Q,K,V) + Qwen2-VL receipt check
+    │   ├── csv_workspace.py                   # Arbitrary CSV manager (preambles, ;/,, typos, HITL, Save vs Original)
+    │   ├── csv_advisor.py                     # Strategic HR/hiring advisor (Area × City, anomalies) + safe SQLite SELECT
+    │   └── neo4j_monitor.py                   # SHA-256 Neo4j AuraDB auditing + bidirectional GraphRAG + Cypher export
+    ├── training/                              # Reproducible dataset generation & training scripts
+    │   ├── generate_dataset.py                # Balanced SecureDB + PayProof dataset (1,320 samples, 6 classes x 220)
+    │   ├── generate_credit_dataset.py         # Synthetic credit dataset (1,000 balanced applications)
+    │   ├── train_credit_mlp.py                # From-scratch PyTorch training + alpha sensitivity + BCE plot
+    │   └── train_kev_lora.py                  # T4 GPU LoRA fine-tuning (peft) + L-BFGS calibration + ECE/Brier
+    ├── notebooks/
+    │   └── GELM_PayProof_AI_Colab_Master.ipynb  # End-to-end Google Colab T4 GPU notebook (Steps 0 to 9)
+    ├── data/
+    │   ├── empleados_demo.csv                 # Initial employee CSV with scrambled columns
+    │   ├── risk_dataset.jsonl                 # Consolidated SecureDB dataset (+ train/val/test.jsonl & stats)
+    │   ├── credit/                            # Credit JSONL dataset (+ ejemplo_clientes.csv)
+    │   └── policies/                          # 7 Markdown compliance policies (01..07 SecureDB, KYC/AML, MCP, PayProof)
+    ├── docs/
+    │   └── evidencias/                        # 7 verified Colab training & live Neo4j AuraDB screenshots
+    ├── artifacts/                             # Trained Colab checkpoints (git-ignored due to binary size)
+    │   ├── credit_mlp.pt                      # Trained PyTorch checkpoint
+    │   └── kev_lora_securedb/                 # Trained LoRA adapter (adapter_model.safetensors + decision_heads.pt)
+    └── tests/                                 # 10 automated pytest suites
+        ├── test_corpus_pipeline.py
+        ├── test_rag_cosine.py
+        ├── test_credit_mlp.py
+        ├── test_kev_classifier.py
+        ├── test_temperature_softmax.py
+        ├── test_kev_vision.py
+        ├── test_neo4j_monitor.py
+        ├── test_csv_workspace.py
+        ├── test_csv_advisor.py
+        └── test_api_main.py
+```
+
+### Quick Access Map
 
 | Component | Path | Description |
 |---|---|---|
@@ -38,12 +99,8 @@ In real-world banking and payroll operations, analysts constantly work with hete
 | **Hybrid Proposal & Execution Plan** | [`README_V2.md`](README_V2.md) · [`ACTUALIZACION_DE_PROPUESTA.md`](ACTUALIZACION_DE_PROPUESTA.md) | Conceptual architecture design and course evidence alignment. |
 | **Master Google Colab Notebook (T4 GPU)** | [`ai-service/notebooks/GELM_PayProof_AI_Colab_Master.ipynb`](ai-service/notebooks/GELM_PayProof_AI_Colab_Master.ipynb) | End-to-end reproducible training (Zipf, PyTorch MLP, RAG, 1,320-sample LoRA, $\tau$, `Qwen2-VL`, Neo4j, `artifacts.zip`). |
 | **FastAPI Orchestrator & Web Console** | [`ai-service/app/main.py`](ai-service/app/main.py) · [`ai-service/docker-compose.yml`](ai-service/docker-compose.yml) | Light/Dark web UI at `http://localhost:8001/` with side-by-side 5-model comparison, arbitrary CSV upload, and live RAG policy upload. |
-| **AI Models & Neo4j GraphRAG** | [`ai-service/app/`](ai-service/app/) | `corpus_pipeline.py`, `rag_engine.py`, `credit_mlp.py`, `kev_classifier.py`, `llm_explainer.py`, `kev_vision.py`, `neo4j_monitor.py`. |
 | **Dynamic CSV Engine, Strategic Advisor & Safe SQL** | [`ai-service/app/csv_workspace.py`](ai-service/app/csv_workspace.py) · [`ai-service/app/csv_advisor.py`](ai-service/app/csv_advisor.py) | Typo-tolerant natural-language filters, Save vs. Original controls, full downloadable preview, `Area × City` hiring matrix, and read-only SQLite `SELECT`. |
-| **Datasets & Training Scripts** | [`ai-service/training/`](ai-service/training/) | `generate_dataset.py`, `generate_credit_dataset.py`, `train_credit_mlp.py`, `train_kev_lora.py`. |
-| **Normative RAG Policies (7 Markdown docs)** | [`ai-service/data/policies/`](ai-service/data/policies/) | SecureDB risk matrix, modifiers, KYC/AML, MCP tools governance, forbidden actions, credit policy, and PayProof HR governance. |
 | **Automated Tests (`pytest` — 10 suites)** | [`ai-service/tests/`](ai-service/tests/) | Unit and integration tests across all AI modules, FastAPI, safe SQL, advisor, and Neo4j. |
-| **Base Banking Platform (Laravel DDD)** | `app/`, `config/`, `routes/`, `docs/` | Open-source *FinAegis Core Banking Prototype* base repository. |
 
 ---
 

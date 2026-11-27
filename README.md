@@ -9,7 +9,7 @@ Sistema funcional de **Inteligencia Artificial Generativa Híbrida** construido 
 ## Índice de Navegación
 
 1. [Problema Práctico y Valor de la IA Generativa](#1-problema-práctico-y-valor-de-la-ia-generativa)
-2. [Mapa del Repositorio](#2-mapa-del-repositorio)
+2. [Scaffolding y Estructura Completa del Proyecto](#2-scaffolding-y-estructura-completa-del-proyecto)
 3. [Evidencias Visuales (Entrenamiento en Colab y Neo4j AuraDB)](#3-evidencias-visuales-entrenamiento-en-colab-y-neo4j-auradb)
 4. [Inicio Rápido Local con Docker (Paso a Paso)](#4-inicio-rápido-local-con-docker-paso-a-paso)
 5. [Entrenamiento Completo en Google Colab (GPU T4)](#5-entrenamiento-completo-en-google-colab-gpu-t4)
@@ -30,7 +30,68 @@ En operaciones financieras y de nómina, los equipos reciben archivos CSV hetero
 
 ---
 
-## 2. Mapa del Repositorio
+## 2. Scaffolding y Estructura Completa del Proyecto
+
+```text
+GELM-PayProof-AI/
+├── README.md                                  # Documentación principal en español (índice, evidencias, glosario y referencias)
+├── README.en.md                               # Versión completa en inglés
+├── README_V2.md                               # Propuesta técnica de la arquitectura híbrida
+├── ACTUALIZACION_DE_PROPUESTA.md              # Plan de ejecución y mapeo con evidencias del curso
+├── LICENSE                                    # Licencia Apache-2.0
+├── .gitignore                                 # Protección de secretos (.env, Neo4j-*.txt) y pesos pesados
+└── ai-service/                                # Microservicio funcional de IA Generativa Híbrida (autocontenido)
+    ├── README.md                              # Guía técnica detallada, endpoints REST, métricas, limitaciones y glosario
+    ├── Dockerfile                             # Imagen reproducible Python 3.11 + PyTorch + Transformers v5
+    ├── docker-compose.yml                     # Orquestación local con volúmenes en vivo y caché Hugging Face
+    ├── requirements.txt                       # Dependencias fijadas
+    ├── pytest.ini                             # Configuración de pruebas automatizadas
+    ├── .env.example                           # Plantilla de variables de entorno (sin credenciales)
+    ├── .dockerignore                          # Exclusiones de contexto Docker
+    ├── .gitignore                             # Reglas locales de ignorado (artifacts/, .env)
+    ├── app/                                   # Módulos del microservicio FastAPI (10 módulos desacoplados)
+    │   ├── __init__.py
+    │   ├── main.py                            # Orquestador REST, consola web Light/Dark y backbone compartido en RAM
+    │   ├── corpus_pipeline.py                 # Limpieza Regex/NLTK, vocabulario |V|, ventana K y Ley de Zipf
+    │   ├── rag_engine.py                      # Encoder multilingual-e5-small, tensores (N,K,L) y similitud del coseno
+    │   ├── credit_mlp.py                      # Red neuronal PyTorch nn.Module (12->32->16->1, Sigmoid, Regla 6C)
+    │   ├── kev_classifier.py                  # Clasificador SecureDBMultiHeadLoRA + calibración T + regla p<0.85
+    │   ├── llm_explainer.py                   # Decoder Qwen2.5 (Softmax tau), modo Asesor y generate_batch
+    │   ├── kev_vision.py                      # Atención Q,K,V + validación visual multimodal Qwen2-VL
+    │   ├── csv_workspace.py                   # Gestor CSV libre (preámbulos, ;/,, typos, HITL, Guardar vs. Original)
+    │   ├── csv_advisor.py                     # Consejos estratégicos (Área × Ciudad, contratación, anomalías) + SQLite SELECT
+    │   └── neo4j_monitor.py                   # Auditoría SHA-256 en Neo4j AuraDB + GraphRAG bidireccional + export Cypher
+    ├── training/                              # Generación de datasets y entrenamiento reproducible
+    │   ├── generate_dataset.py                # Dataset balanceado SecureDB + PayProof (1.320 casos, 6 clases x 220)
+    │   ├── generate_credit_dataset.py         # Dataset crediticio sintético (1.000 solicitudes balanceadas)
+    │   ├── train_credit_mlp.py                # Entrenamiento desde cero en PyTorch + sensibilidad α + curva BCE
+    │   └── train_kev_lora.py                  # Fine-tuning LoRA (peft) en GPU T4 + calibración L-BFGS + ECE/Brier
+    ├── notebooks/
+    │   └── GELM_PayProof_AI_Colab_Master.ipynb  # Notebook maestro ejecutable en Google Colab GPU T4 (Pasos 0 al 9)
+    ├── data/
+    │   ├── empleados_demo.csv                 # CSV inicial de empleados con columnas desordenadas
+    │   ├── risk_dataset.jsonl                 # Dataset consolidado SecureDB (+ train/val/test.jsonl y dataset_stats.json)
+    │   ├── credit/                            # Dataset crediticio JSONL (+ ejemplo_clientes.csv)
+    │   └── policies/                          # 7 políticas normativas Markdown (01..07 SecureDB, KYC/AML, MCP, Crédito, PayProof)
+    ├── docs/
+    │   └── evidencias/                        # 7 capturas reales del entrenamiento en Colab y Neo4j AuraDB
+    ├── artifacts/                             # Pesos entrenados descargados de Colab (ignorados en Git por tamaño)
+    │   ├── credit_mlp.pt                      # Checkpoint PyTorch entrenado
+    │   └── kev_lora_securedb/                 # Adaptador LoRA (adapter_model.safetensors + decision_heads.pt + métricas)
+    └── tests/                                 # 10 suites automatizadas con pytest
+        ├── test_corpus_pipeline.py
+        ├── test_rag_cosine.py
+        ├── test_credit_mlp.py
+        ├── test_kev_classifier.py
+        ├── test_temperature_softmax.py
+        ├── test_kev_vision.py
+        ├── test_neo4j_monitor.py
+        ├── test_csv_workspace.py
+        ├── test_csv_advisor.py
+        └── test_api_main.py
+```
+
+### Mapa Rápido de Accesos
 
 | Componente | Ruta | Descripción |
 |---|---|---|
@@ -38,12 +99,8 @@ En operaciones financieras y de nómina, los equipos reciben archivos CSV hetero
 | **Propuesta y actualización de arquitectura** | [`README_V2.md`](README_V2.md) · [`ACTUALIZACION_DE_PROPUESTA.md`](ACTUALIZACION_DE_PROPUESTA.md) | Diseño conceptual del sistema híbrido y alineación con evidencias del curso. |
 | **Notebook Maestro de Google Colab (GPU T4)** | [`ai-service/notebooks/GELM_PayProof_AI_Colab_Master.ipynb`](ai-service/notebooks/GELM_PayProof_AI_Colab_Master.ipynb) | Entrenamiento reproducible end-to-end (Zipf, PyTorch MLP, RAG, LoRA 1.320 casos, $\tau$, `Qwen2-VL`, Neo4j y `artifacts.zip`). |
 | **Consola Web y Orquestador FastAPI** | [`ai-service/app/main.py`](ai-service/app/main.py) · [`ai-service/docker-compose.yml`](ai-service/docker-compose.yml) | Consola Light/Dark en `http://localhost:8001/` con 5 vistas comparables, carga libre de CSV y subida de políticas RAG. |
-| **Modelos de IA y Neo4j GraphRAG** | [`ai-service/app/`](ai-service/app/) | `corpus_pipeline.py`, `rag_engine.py`, `credit_mlp.py`, `kev_classifier.py`, `llm_explainer.py`, `kev_vision.py`, `neo4j_monitor.py`. |
 | **Motor CSV, Consejos de Contratación y SQL Seguro** | [`ai-service/app/csv_workspace.py`](ai-service/app/csv_workspace.py) · [`ai-service/app/csv_advisor.py`](ai-service/app/csv_advisor.py) | Filtros tolerantes a typos, control Guardar vs. Original, vista previa del CSV descargable, matriz `Área × Ciudad` y SQLite `SELECT`. |
-| **Scripts de Datasets y Entrenamiento** | [`ai-service/training/`](ai-service/training/) | `generate_dataset.py`, `generate_credit_dataset.py`, `train_credit_mlp.py`, `train_kev_lora.py`. |
-| **Políticas Normativas RAG (7 documentos)** | [`ai-service/data/policies/`](ai-service/data/policies/) | Matriz SecureDB, modificadores, KYC/AML, gobernanza MCP, acciones prohibidas, política crediticia y PayProof RRHH. |
 | **Pruebas Automatizadas (`pytest` — 10 suites)** | [`ai-service/tests/`](ai-service/tests/) | Validación integral de modelos, API FastAPI, SQL seguro, consejos y Neo4j. |
-| **Plataforma base bancaria (Laravel DDD)** | `app/`, `config/`, `routes/`, `docs/` | Prototipo base *FinAegis Core Banking Prototype* sobre el cual se integró el microservicio de IA. |
 
 ---
 

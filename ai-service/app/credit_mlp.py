@@ -69,6 +69,9 @@ class CreditRiskMLP(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """Paso forward: retorna probabilidad de aprobación y_hat en (0, 1)."""
+        target_device = self.fc1.weight.device
+        if x.device != target_device:
+            x = x.to(target_device)
         h = self.act1(self.fc1(x))
         h = self.act2(self.fc2(h))
         prob = self.sigmoid(self.fc_out(h))

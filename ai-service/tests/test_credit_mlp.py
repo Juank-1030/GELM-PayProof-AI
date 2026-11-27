@@ -90,5 +90,8 @@ def test_credit_mlp_checkpoint_roundtrip(tmp_path):
     reloaded = load_checkpoint(ckpt)
 
     x = torch.rand(5, INPUT_DIM)
+    reloaded_device = next(reloaded.parameters()).device
     with torch.no_grad():
-        assert torch.allclose(model(x), reloaded(x), atol=1e-6)
+        y_orig = model(x).cpu()
+        y_reloaded = reloaded(x.to(reloaded_device)).cpu()
+        assert torch.allclose(y_orig, y_reloaded, atol=1e-6)

@@ -1,6 +1,7 @@
 # GELM-PayProof-AI — Microservicio de IA Generativa Híbrida y Gobernanza (`ai-service/`)
 
-> **Idioma / Language:** 🇪🇸 **Español** (`ai-service/README.md` · [`README.md`](../README.md)) · 🇺🇸 **[English (`README.en.md`)](../README.en.md)**
+> **Idioma / Language:** 🇪🇸 **Español** (`ai-service/README.md` · [`README.md`](../README.md)) · 🇺🇸 **[English (`README.en.md`)](../README.en.md)**  
+> **Autores:** **Juan Carlos Bohorquez** · **Julian Eduardo Arenas**
 
 Sistema funcional de **Inteligencia Artificial Generativa Híbrida** aplicado a la **gestión, auditoría, evaluación crediticia y asesoría estratégica sobre nóminas y operaciones bancarias**, integrando **RAG con Transformer Encoder**, **Fine-Tuning LoRA propio (`peft`)**, **Red Neuronal PyTorch desde cero (`CreditRiskMLP`)**, **LLM Generativo Decoder con control de temperatura ($\tau$)**, **Módulo Multimodal (`Qwen2-VL`)**, **SQL seguro en memoria** y **GraphRAG / Auditoría SHA-256 en Neo4j AuraDB**.
 
@@ -402,3 +403,10 @@ Como parte de la evaluación rigurosa, documentamos con transparencia las limita
 - Guo et al. (2017). *On Calibration of Modern Neural Networks* (Temperature Scaling & ECE): [https://arxiv.org/abs/1706.04599](https://arxiv.org/abs/1706.04599)
 - Wang et al. (2024). *Multilingual E5 Text Embeddings*: [https://arxiv.org/abs/2402.05672](https://arxiv.org/abs/2402.05672)
 - Zipf, G. K. (1949). *Human Behavior and the Principle of Least Effort*.
+
+---
+
+## Autores
+
+- **Juan Carlos Bohorquez**
+- **Julian Eduardo Arenas**

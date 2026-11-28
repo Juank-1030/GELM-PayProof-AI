@@ -1,6 +1,7 @@
 # GELM-PayProof-AI — Plataforma de Gobernanza, Nómina y Riesgo con IA Generativa Híbrida
 
-> **Idioma / Language:** 🇪🇸 **Español** (`README.md`) · 🇺🇸 **[English (`README.en.md`)](README.en.md)**
+> **Idioma / Language:** 🇪🇸 **Español** (`README.md`) · 🇺🇸 **[English (`README.en.md`)](README.en.md)**  
+> **Autores:** **Juan Carlos Bohorquez** · **Julian Eduardo Arenas**
 
 Sistema funcional de **Inteligencia Artificial Generativa Híbrida** construido sobre el prototipo bancario abierto *FinAegis Core Banking Prototype* e implementado en [`ai-service/`](ai-service/README.md). Permite **consultar, auditar, editar con control de roles y obtener consejos estratégicos** en lenguaje natural sobre cualquier archivo CSV de nómina o banca, integrando **RAG con Transformer Encoder**, **Fine-Tuning LoRA propio (`peft`)**, **Red Neuronal PyTorch desde cero (`CreditRiskMLP`)**, **LLM Generativo Decoder con control de temperatura ($\tau$)**, **Módulo Multimodal (`Qwen2-VL`)**, **SQL seguro en memoria** y **GraphRAG / Auditoría SHA-256 en Neo4j AuraDB**.
 
@@ -287,3 +288,10 @@ pytest -v --cov=app --cov-report=term-missing
 - Guo et al. (2017). *On Calibration of Modern Neural Networks* (Temperature Scaling & ECE): [https://arxiv.org/abs/1706.04599](https://arxiv.org/abs/1706.04599)
 - Wang et al. (2024). *Multilingual E5 Text Embeddings*: [https://arxiv.org/abs/2402.05672](https://arxiv.org/abs/2402.05672)
 - Zipf, G. K. (1949). *Human Behavior and the Principle of Least Effort* (Ley de Zipf en corpus lingüísticos).
+
+---
+
+## Autores
+
+- **Juan Carlos Bohorquez**
+- **Julian Eduardo Arenas**

@@ -1,6 +1,7 @@
 # GELM-PayProof-AI — Hybrid Generative AI Platform for Banking, Payroll Governance & Risk
 
-> **Language / Idioma:** 🇪🇸 **[Español (`README.md`)](README.md)** · 🇺🇸 **English** (`README.en.md`)
+> **Language / Idioma:** 🇪🇸 **[Español (`README.md`)](README.md)** · 🇺🇸 **English** (`README.en.md`)  
+> **Authors:** **Juan Carlos Bohorquez** · **Julian Eduardo Arenas**
 
 A production-style **Hybrid Generative AI** platform built on top of the open-source *FinAegis Core Banking Prototype* and implemented inside [`ai-service/`](ai-service/README.md). It enables teams to **query, audit, role-safely edit, and receive strategic HR/financial advice** in natural language over arbitrary payroll or banking CSV files, combining **Transformer Encoder RAG**, **custom PEFT LoRA Fine-Tuning**, a **from-scratch PyTorch Neural Network (`CreditRiskMLP`)**, a **temperature-controlled Generative Decoder ($\tau$)**, **Multimodal Visual Verification (`Qwen2-VL`)**, **safe read-only in-memory SQL**, and **SHA-256 Neo4j AuraDB GraphRAG auditing**.
 
@@ -290,3 +291,10 @@ pytest -v --cov=app --cov-report=term-missing
 - Guo et al. (2017). *On Calibration of Modern Neural Networks* (Temperature Scaling & ECE): [https://arxiv.org/abs/1706.04599](https://arxiv.org/abs/1706.04599)
 - Wang et al. (2024). *Multilingual E5 Text Embeddings*: [https://arxiv.org/abs/2402.05672](https://arxiv.org/abs/2402.05672)
 - Zipf, G. K. (1949). *Human Behavior and the Principle of Least Effort*.
+
+---
+
+## Authors
+
+- **Juan Carlos Bohorquez**
+- **Julian Eduardo Arenas**
